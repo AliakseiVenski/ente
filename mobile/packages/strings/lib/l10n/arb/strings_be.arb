@@ -169,7 +169,7 @@
   "authToManageLegacy": "Прайдзіце аўтэнтыфікацыю, каб кіраваць сваімі даверанымі кантактамі",
   "authToSetBackupPassword": "Прайдзіце аўтэнтыфікацыю, каб задаць пароль рэзервовага капіравання",
   "authToUpdateBackupPassword": "Прайдзіце аўтэнтыфікацыю, каб абнавіць пароль рэзервовага капіравання",
-  "authToViewPasskey": "Прайдзіце аўтэнтыфікацыю, каб паглядзець свой код доступу",
+  "authToViewPasskey": "Прайдзіце аўтэнтыфікацыю, каб паглядзець свой ключ доступу",
   "authToViewPasskeyGeneric": "Прайдзіце аўтэнтыфікацыю, каб паглядзець ключ доступу",
   "authToViewSecrets": "Прайдзіце аўтэнтыфікацыю, каб паглядзець свае сакрэты",
   "@authToViewSecrets": {
@@ -220,7 +220,6 @@
   "birthday": "Дзень нараджэння",
   "birthdays": "Дні нараджэння",
   "blog": "Блог",
-  "bothIssuerAndAccountCanNotBeEmpty": "І выдавец, і ўліковы запіс не могуць быць пустымі",
   "brushColor": "Колер пэндзля",
   "cachedData": "Даныя ў кэшы",
   "calculating": "Падлік...",
@@ -1026,7 +1025,7 @@
       "expiryTime": {}
     }
   },
-  "linkExpiry": "Спасылка пратэрмінавана",
+  "linkExpiry": "Тэрмін дзеяння спасылкі",
   "linkHasExpired": "Спасылка пратэрмінавана",
   "linkNeverExpires": "Ніколі",
   "loadingExifData": "Загрузка даных EXIF...",
@@ -1772,7 +1771,6 @@
     }
   },
   "secret": "Сакрэт",
-  "secretCanNotBeEmpty": "Сакрэт не можа быць пустым",
   "security": "Бяспека",
   "seePublicAlbumLinksInApp": "Праглядаць публічныя спасылкі на альбомы ў праграме",
   "selectAll": "Выбраць усе",
@@ -2083,7 +2081,7 @@
   "@theRecoveryKeyYouEnteredIsIncorrect": {
     "description": "Detailed error message when recovery key is incorrect"
   },
-  "theseItemsWillBeDeletedFromYourDevice": "Гэтыя элементы будуць выдалены з усіх вашых прылад.",
+  "theseItemsWillBeDeletedFromYourDevice": "Гэтыя элементы будуць выдалены з вашай прылады.",
   "thisCanBeUsedToRecoverYourAccountIfYou": "Ён можа быць выкарыстаны для аднаўлення вашага ўліковага запісу, калі страчаны другі фактар аўтэнтыфікацыі",
   "thisDevice": "Гэта прылада",
   "@thisDevice": {

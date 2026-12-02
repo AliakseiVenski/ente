@@ -42,8 +42,11 @@ const openAlbumWithPhotos = async (
     metadataSidecars = false,
 ) => {
     await page.setViewportSize(desktop);
-    await page.getByText("Continue with free plan", { exact: true }).click();
+    await page
+        .getByRole("button", { name: "Continue with 10 GB plan" })
+        .click();
 
+    await page.getByRole("button", { name: "Albums", exact: true }).click();
     const navigation = page.getByRole("navigation", {
         name: "Albums",
         exact: true,
@@ -136,7 +139,7 @@ test("keeps album selection actions reachable across toolbar widths", async ({
 
     await page.setViewportSize({ width: 1000, height: 900 });
     await expect(selectionMenu).toBeVisible();
-    await page.getByRole("button", { name: "Hide navigation panel" }).click();
+    await page.getByRole("button", { name: "Albums", exact: true }).click();
     await expect(
         toolbar.getByRole("button", { name: "Favorite" }),
     ).toBeVisible();

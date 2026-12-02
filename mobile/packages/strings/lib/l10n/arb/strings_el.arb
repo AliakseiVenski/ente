@@ -124,7 +124,6 @@
   "backupStatus": "Κατάσταση αντιγράφων ασφαλείας",
   "backupStatusDescription": "Αντικείμενα που έχουν αποθηκευτεί θα εμφανιστούν εδώ",
   "backupVideos": "Αντίγραφα ασφαλείας βίντεο",
-  "bothIssuerAndAccountCanNotBeEmpty": "Ο εκδότης και ο λογαριασμός δεν μπορούν να είναι κενοί",
   "cancel": "Ακύρωση",
   "@cancel": {
     "description": "Cancel button label"
@@ -1067,7 +1066,7 @@
   "physicalRecords": "Αντικείμενο",
   "physicalRecordsDescription": "Αποθηκεύστε τοποθεσίες πραγματικών αντικειμένων.",
   "pickCenterPoint": "Διαλέξτε κεντρικό σημείο",
-  "pinLock": "Κλείδωμα καρφιτσωμάτων",
+  "pinLock": "Κλείδωμα με PIN",
   "@pinLock": {
     "description": "PIN lock option title"
   },
@@ -1333,7 +1332,6 @@
     }
   },
   "secret": "Μυστικό",
-  "secretCanNotBeEmpty": "Το μυστικό δεν μπορεί να είναι κενό",
   "security": "Ασφάλεια",
   "seeAllCollections": "Δείτε όλες τις συλλογές",
   "selectAll": "Επιλογή όλων",

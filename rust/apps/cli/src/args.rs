@@ -1,8 +1,12 @@
 use std::{io::IsTerminal, num::NonZeroUsize, path::PathBuf};
 
-use clap::{Arg, ArgAction, Args, CommandFactory, Parser, Subcommand, ValueEnum};
+use clap::{
+    Arg, ArgAction, ArgGroup, Args, CommandFactory, Parser, Subcommand, ValueEnum,
+    builder::{PossibleValuesParser, TypedValueParser},
+};
 use clap_complete::Shell;
 use ente_location::Coordinate;
+use ente_photos::discover::{CATEGORIES, Category};
 use serde::{Deserialize, Serialize};
 
 #[derive(Parser)]
@@ -283,7 +287,7 @@ pub struct FeedbackArgs {
         default_value = "https://feedback.ente.com",
         help = "Feedback server"
     )]
-    pub host: String,
+    pub feedback_origin: String,
 }
 
 #[derive(Subcommand)]
@@ -424,11 +428,11 @@ JSON fields: email, planExpiresAt (UTC), planActive, totalBytes, usedBytes, free
 planActive is false once the plan has expired; an expired personal plan still counts in totalBytes, as in the apps.
 files is null when the server has no count.
 family is null outside a family; otherwise it contains usedBytes, storageBytes and members.
-Each member has email, status, admin, usedBytes and storageLimitBytes (null without a cap)."
+Each member has id, email, status (admin, member or invited), admin, usedBytes and storageLimitBytes (null without a cap)."
     )]
     Usage,
     #[command(
-        about = "Find and remove exact duplicate photos and videos",
+        about = "Find and remove exact duplicate files",
         visible_alias = "duplicates"
     )]
     Duplicate {
@@ -452,6 +456,18 @@ Each member has email, status, admin, usedBytes and storageLimitBytes (null with
         #[command(subcommand)]
         command: FileCommand,
     },
+    #[command(about = "See the people in your photos", visible_alias = "people")]
+    Person {
+        #[arg(
+            long,
+            global = true,
+            value_name = "ALBUM",
+            help = "Limit to an album ID or exact name"
+        )]
+        album: Option<String>,
+        #[command(subcommand)]
+        command: PersonCommand,
+    },
     #[command(about = "See where your files were taken")]
     Place {
         #[arg(
@@ -463,6 +479,18 @@ Each member has email, status, admin, usedBytes and storageLimitBytes (null with
         album: Option<String>,
         #[command(subcommand)]
         command: PlaceCommand,
+    },
+    #[command(about = "Browse your files by what they show")]
+    Discover {
+        #[arg(
+            long,
+            global = true,
+            value_name = "ALBUM",
+            help = "Limit to an album ID or exact name"
+        )]
+        album: Option<String>,
+        #[command(subcommand)]
+        command: DiscoverCommand,
     },
 }
 
@@ -571,6 +599,7 @@ pub struct CreateArgs {
 pub enum VerificationPurpose {
     Create,
     Login,
+    Change,
 }
 
 const API_HELP: &str = "The response body is written unchanged, including when --json is set.";
@@ -617,12 +646,14 @@ pub enum AlbumCommand {
 }
 
 const FILE_HELP: &str = "Refreshes file metadata first; --offline reads previously synced data.
-Use --album to limit the albums read. With --json, list returns an array and view returns one object.
+Use --album to limit the albums read. A file must match every filter you pass to list.
+With --json, list returns an array and view returns one object.
 Fields: id, name, type, ownerId (strings); albumIds (string array);
 createdAt, updatedAt (RFC3339 timestamp strings).
 Nullable fields: modifiedAt (RFC3339 string); location ({latitude, longitude}, numbers);
 caption, hash, dateTime, offsetTime, visibility (strings); durationSeconds, width, height, sizeBytes (integers).
 dateTime and offsetTime retain the stored metadata strings. sizeBytes is the stored size reported by the server.
+A file's date is dateTime when recorded, otherwise createdAt in this computer's time zone. --since, --before, --sort date and the DATE column use it.
 hash comes from Ente's stored metadata. For Live Photos, it can contain the image and video hashes separated by a colon.";
 
 #[derive(Subcommand)]
@@ -654,7 +685,8 @@ pub enum FileCommand {
 }
 
 const DUPLICATES_HELP: &str = "Uses the same duplicate detection and removal rules as Ente Photos.
-Scans files you own in non-hidden albums, including Favorites and archived albums.
+Scans files you own in non-hidden albums you own, including Favorites and archived albums.
+A file in any hidden album is omitted, even if it is also in a visible album.
 Matches stored hashes; a file in several albums is counted once. Files without a hash or known group size are omitted.
 Group IDs are the smallest file ID in each group, not row numbers.
 Keeps a copy with a caption first, then one with an edited name or date, then the first copy in album-name order.
@@ -684,14 +716,17 @@ pub enum DuplicateCommand {
         #[arg(
             value_name = "GROUP",
             conflicts_with = "all",
-            help = "Group IDs from duplicates list; omit to select interactively"
+            help = "Group IDs from duplicate list; omit to select interactively"
         )]
         groups: Vec<i64>,
-        #[arg(long, help = "Select every current duplicate group")]
+        #[arg(
+            long,
+            help = "Select every current duplicate group, including those beyond the list limit"
+        )]
         all: bool,
         #[arg(long, help = "Show the selected removal plan without changing files")]
         dry_run: bool,
-        #[arg(long, help = "Approve removal without a confirmation prompt")]
+        #[arg(long, help = "Approve this change without prompting")]
         yes: bool,
     },
 }
@@ -708,17 +743,17 @@ pub struct FileQuery {
     #[arg(
         long,
         value_name = "WHEN",
-        value_parser = crate::admin::parse_date,
-        help = "Include files created at or after this instant",
-        long_help = "Include files created at or after this instant. Accepts YYYY-MM-DD (00:00 UTC at the start of that date) or RFC3339 with a timezone. Compares createdAt, which includes edits to a file's date."
+        value_parser = crate::dates::parse_photo_time,
+        help = "Include files dated on or after this date or time",
+        long_help = "Include files dated on or after this date or time. Accepts a date such as 2024-06-01, a date and time such as 2024-06-01T10:00, or RFC3339 with a timezone, which is read in this computer's time zone. Compares the file's date."
     )]
     pub since: Option<i64>,
     #[arg(
         long,
         value_name = "WHEN",
-        value_parser = crate::admin::parse_date,
-        help = "Include files created before this instant",
-        long_help = "Include files created before this instant. Accepts YYYY-MM-DD (00:00 UTC at the start of that date) or RFC3339 with a timezone. Compares createdAt, which includes edits to a file's date."
+        value_parser = crate::dates::parse_photo_time,
+        help = "Include files dated before this date or time",
+        long_help = "Include files dated before this date or time. Accepts a date such as 2024-06-01, a date and time such as 2024-06-01T10:00, or RFC3339 with a timezone, which is read in this computer's time zone. Compares the file's date."
     )]
     pub before: Option<i64>,
     #[arg(
@@ -749,6 +784,24 @@ pub struct FileQuery {
     pub country: Option<String>,
     #[arg(
         long,
+        value_name = "PERSON",
+        help = "Include files of a person, given by ID or exact name",
+        long_help = "Include files of the person with this ID or exact name, as `person list` shows them; hidden people can be selected too. Requires machine learning to be on for your account; see `person list --help`."
+    )]
+    pub person: Option<String>,
+    #[arg(
+        long,
+        value_name = "CATEGORY",
+        ignore_case = true,
+        hide_possible_values = true,
+        value_parser = PossibleValuesParser::new(CATEGORIES.iter().map(|category| category.title))
+            .try_map(discover_category),
+        help = "Include files in a Discover category, such as Screenshots",
+        long_help = "Include files in a Discover category, such as Screenshots, Receipts or \"QR Codes\", ignoring case. `discover list` shows the categories that have files. Covers your own files only. Requires machine learning to be on for your account; see `discover list --help`."
+    )]
+    pub discover: Option<&'static Category>,
+    #[arg(
+        long,
         value_name = "LAT,LON",
         requires = "radius",
         allow_hyphen_values = true,
@@ -770,7 +823,7 @@ pub struct FileQuery {
         value_name = "SIZE",
         value_parser = min_file_size,
         help = "Include files of at least this size, e.g. 100MB",
-        long_help = "Include files whose sizeBytes is at least SIZE. Accepts KB, MB and GB, case-insensitive, using powers of 1024; fractions are allowed, such as 1.5GB. Files with an unknown size are left out."
+        long_help = "Include files whose sizeBytes is at least SIZE. Accepts KB, MB, GB and TB, case-insensitive, using powers of 1024; fractions are allowed, such as 1.5GB. Files with an unknown size are left out."
     )]
     pub min_size: Option<u64>,
     #[arg(
@@ -778,15 +831,15 @@ pub struct FileQuery {
         value_name = "SIZE",
         value_parser = max_file_size,
         help = "Include files of at most this size, e.g. 1.5GB",
-        long_help = "Include files whose sizeBytes is at most SIZE. Accepts KB, MB and GB, case-insensitive, using powers of 1024; fractions are allowed, such as 1.5GB. Files with an unknown size are left out."
+        long_help = "Include files whose sizeBytes is at most SIZE. Accepts KB, MB, GB and TB, case-insensitive, using powers of 1024; fractions are allowed, such as 1.5GB. Files with an unknown size are left out."
     )]
     pub max_size: Option<u64>,
     #[arg(
         long,
         value_enum,
         value_name = "ORDER",
-        help = "Sort by creation time or size instead of ID",
-        long_help = "Sort by createdAt, newest first, or by sizeBytes, largest first. Files with an unknown size sort as the smallest. Ties keep ID order."
+        help = "Sort by date or size instead of ID",
+        long_help = "Sort by date, newest first, or by sizeBytes, largest first. Files with an unknown size sort as the smallest. Ties keep ID order."
     )]
     pub sort: Option<FileSort>,
     #[arg(long, requires = "sort", help = "Reverse the --sort order")]
@@ -814,6 +867,53 @@ pub enum PlaceCommand {
     },
 }
 
+const PERSON_HELP: &str = "Refreshes people and file metadata first; --offline reads previously synced data.
+Lists the people saved in Ente Photos with the most files first, including hidden and ignored people.
+Requires machine learning to be on for your account in the Ente Photos app;
+when it is off, the people and Discover data synced to this device are removed.
+A person's files are the photos and videos you assigned to them in Ente Photos, including files in hidden albums.
+People with none of their files in the selected albums are left out.
+With --json, returns an array. Fields: id, name (strings); hidden (boolean); fileCount (integer).
+
+Examples:
+  ente photos person list
+  ente photos file list --person \"Ada Lovelace\"";
+
+#[derive(Subcommand)]
+pub enum PersonCommand {
+    #[command(about = "List people and how many files each one is in")]
+    #[command(after_long_help = PERSON_HELP)]
+    List(ListArgs),
+}
+
+const DISCOVER_HELP: &str = "Refreshes Discover data and file metadata first; --offline reads previously synced data.
+Lists the Discover categories that have files, with the most files first, as the Discover section of the Ente Photos app groups them.
+Uses the machine learning results the Ente apps saved for your files; the CLI does not analyze files itself.
+Covers your own files, including files in hidden albums; files others share with you are not included.
+Some categories leave out videos, as in the app.
+Requires machine learning to be on for your account in the Ente Photos app;
+when it is off, the people and Discover data synced to this device are removed.
+Files whose Discover data could not be downloaded make the list incomplete; later runs try them again.
+With --json, returns an array. Fields: name (string); fileCount (integer).
+
+Examples:
+  ente photos discover list
+  ente photos file list --discover screenshots";
+
+#[derive(Subcommand)]
+pub enum DiscoverCommand {
+    #[command(about = "List Discover categories and how many files each one has")]
+    #[command(after_long_help = DISCOVER_HELP)]
+    List(ListArgs),
+}
+
+fn discover_category(name: String) -> Result<&'static Category, String> {
+    CATEGORIES
+        .iter()
+        .find(|category| category.title.eq_ignore_ascii_case(&name))
+        .ok_or_else(|| format!("unknown Discover category {name:?}"))
+}
+
 #[derive(Clone, Copy, ValueEnum)]
 pub enum FileType {
     Image,
@@ -824,7 +924,7 @@ pub enum FileType {
 
 #[derive(Clone, Copy, ValueEnum)]
 pub enum FileSort {
-    Created,
+    Date,
     Size,
 }
 
@@ -856,11 +956,11 @@ fn parse_radius(input: &str) -> Result<f64, String> {
 }
 
 fn min_file_size(input: &str) -> Result<u64, String> {
-    crate::admin::parse_file_size(input).map(|bytes| bytes.ceil() as u64)
+    crate::sizes::parse_size(input).map(|bytes| bytes.ceil() as u64)
 }
 
 fn max_file_size(input: &str) -> Result<u64, String> {
-    crate::admin::parse_file_size(input).map(|bytes| bytes as u64)
+    crate::sizes::parse_size(input).map(|bytes| bytes as u64)
 }
 
 const ACCOUNT_HELP: &str = "Reads accounts stored on this device without network access.
@@ -886,6 +986,7 @@ Request an email code with account request-otp --email EMAIL --app APP --purpose
 Use the same email, app and server as login.
 With --no-input, supply credentials through --input PATH or --input -.
 For unattended vault access, set ENTE_CLI_VAULT_KEY (see vault --help).
+JSON fields: account (the fields of account view), app (string).
 
 Examples:
   ente account login --app photos
@@ -895,8 +996,10 @@ Examples:
     #[command(
         about = "Request an email verification code",
         after_long_help = "Requests one email and returns; success means the server accepted the request.
-Use the same email, app and server when completing creation or login.
-Defaults to creation; use --purpose login for an existing account."
+Use the same email, app and server when completing creation, login or an email change.
+Defaults to creation; use --purpose login for an existing account,
+or --purpose change with the new address for account change-email.
+JSON fields: email, host, app, purpose (strings)."
     )]
     RequestOtp {
         #[arg(long, help = "Email address to verify")]
@@ -927,7 +1030,8 @@ Unattended creation requires --accept-terms and --input with email, password and
 Request the code first with account request-otp --email EMAIL [--app APP] [--host URL], using the same app and server as creation.
 Repeating an unfinished creation resumes with its saved keys and the same password.
 Terms: https://ente.io/terms  Privacy: https://ente.io/privacy
-Print the recovery key later with account recovery-key."
+Print the recovery key later with account recovery-key.
+JSON fields: account (the fields of account view), app (string)."
     )]
     Create(CreateArgs),
     #[command(about = "List accounts on this device")]
@@ -963,14 +1067,18 @@ With --json, returns {\"token\":\"...\"}."
         #[arg(long, value_enum, help = "App whose token to print")]
         app: App,
     },
-    #[command(about = "Make an account the selected one")]
+    #[command(
+        about = "Make an account the selected one",
+        after_long_help = "With --json, returns the account, with the fields of account view."
+    )]
     Switch {
         #[arg(help = "Account name")]
         name: String,
     },
     #[command(
         about = "Change an account's local name",
-        after_help = "With one name, renames the selected or only account. With two, renames OLD_NAME to NEW_NAME."
+        after_help = "With one name, renames the selected or only account. With two, renames OLD_NAME to NEW_NAME.
+With --json, returns the account, with the fields of account view."
     )]
     Rename {
         #[arg(
@@ -985,7 +1093,8 @@ With --json, returns {\"token\":\"...\"}."
         about = "Log out of an app, or every app when --app is omitted",
         after_long_help = "Removes the local account and its cached data after its last app login is removed.
 Without --app, logs out of all this account's saved app logins on this device.
---local removes the account and its cached data without contacting the server."
+--local removes the account and its cached data without contacting the server.
+JSON fields: account (the fields of account view), remoteLogout (boolean), and app (string) or, without --app, apps (string array)."
     )]
     Logout {
         #[arg(
@@ -1008,7 +1117,24 @@ Without --app, logs out of all this account's saved app logins on this device.
         local: bool,
     },
     #[command(
-        about = "Set up authenticator protection for your Ente account",
+        about = "List and revoke active logins",
+        after_long_help = "Sessions are the logins the server accepts for one app; --app selects the app and its saved login."
+    )]
+    Session {
+        #[command(flatten)]
+        selector: AccountSelector,
+        #[arg(
+            long,
+            global = true,
+            value_enum,
+            help = "Saved app login; defaults to the only app, otherwise Photos"
+        )]
+        app: Option<App>,
+        #[command(subcommand)]
+        command: SessionCommand,
+    },
+    #[command(
+        about = "Manage authenticator protection for your Ente account",
         after_long_help = "Protects account login, separate from codes stored in Ente Auth."
     )]
     Totp {
@@ -1025,6 +1151,52 @@ Without --app, logs out of all this account's saved app logins on this device.
         command: TotpCommand,
     },
     #[command(
+        about = "Manage your family plan",
+        after_long_help = FAMILY_HELP
+    )]
+    Family {
+        #[command(flatten)]
+        selector: AccountSelector,
+        #[arg(
+            long,
+            global = true,
+            value_enum,
+            help = "Saved app login; defaults to the only app, otherwise Photos"
+        )]
+        app: Option<App>,
+        #[command(subcommand)]
+        command: FamilyCommand,
+    },
+    #[command(
+        about = "Manage email verification at login",
+        after_long_help = "Email verification asks for a code sent to your email each time you log in.
+Disabling it requires password login (SRP) to be set up for the account.
+Requires network access."
+    )]
+    EmailMfa {
+        #[command(flatten)]
+        selector: AccountSelector,
+        #[arg(
+            long,
+            global = true,
+            value_enum,
+            help = "Saved app login; defaults to the only app, otherwise Photos"
+        )]
+        app: Option<App>,
+        #[command(subcommand)]
+        command: EmailMfaCommand,
+    },
+    #[command(
+        about = "Change your Ente account's email",
+        after_long_help = "Prompts for the code sent to the new email.
+Unattended changes read JSON from --input containing an otp string.
+Request the code first with account request-otp --email NEW_EMAIL --purpose change --app APP --host URL,
+using the same app and server as the account.
+Updates the email saved on this device; the local account name is unchanged.
+Requires network access. With --json, returns {\"account\": {...}}, the updated account with the fields of account view."
+    )]
+    ChangeEmail(ChangeEmailArgs),
+    #[command(
         about = "Print the saved 24-word recovery key",
         after_long_help = "Prints a secret from the local vault without network access.
 With --json, returns {\"recoveryKey\":\"...\"}."
@@ -1039,12 +1211,37 @@ With --json, returns {\"recoveryKey\":\"...\"}."
     },
 }
 
+const SESSION_HELP: &str = "Requires network access. The session of this CLI's saved login is marked current.
+Device, user agent and IP come from a recent request made with that session.
+List JSON returns an array: id, device, userAgent, ip (strings); current (boolean); createdAt, lastUsedAt (RFC3339).
+Revoke logs that session out on the server and asks for confirmation; --yes approves it and --no-input only disables prompts.
+The current session cannot be revoked; use account logout instead.
+Revoke JSON returns app and session, with the revoked session's list fields.
+
+Examples:
+  ente account session list --app photos
+  ente account session revoke th:UNhY4JhezH9gQYqvDMWrWH9CwlcKiECVqejMrND2VFw --yes --no-input --json";
+
+#[derive(Subcommand)]
+pub enum SessionCommand {
+    #[command(about = "List active sessions, most recently used first", after_long_help = SESSION_HELP)]
+    List(ListArgs),
+    #[command(about = "Log a session out on the server", after_long_help = SESSION_HELP)]
+    Revoke {
+        #[arg(value_name = "ID", help = "Session ID from account session list")]
+        id: String,
+        #[arg(long, help = "Approve this change without prompting")]
+        yes: bool,
+    },
+}
+
 #[derive(Subcommand)]
 pub enum TotpCommand {
     #[command(
         about = "Print a new authenticator setup secret",
         after_long_help = "Requires network access. The secret expires after ten minutes.
-Add it to your authenticator, then run account totp enable --input PATH|- with secret and totp strings."
+Add it to your authenticator, then run account totp enable --input PATH|- with secret and totp strings.
+JSON field: secret (string)."
     )]
     Setup,
     #[command(
@@ -1052,7 +1249,8 @@ Add it to your authenticator, then run account totp enable --input PATH|- with s
         after_long_help = "Without --input, creates a setup secret and prompts for an authenticator code.
 With --input, reads JSON containing secret from account totp setup and totp from your authenticator.
 Requires network access. If confirmation is interrupted, run account totp status.
-Verifying an authenticator code requires your computer's date and time to be correct."
+Verifying an authenticator code requires your computer's date and time to be correct.
+JSON field: totpEnabled (boolean)."
     )]
     Enable {
         #[arg(
@@ -1068,6 +1266,152 @@ Verifying an authenticator code requires your computer's date and time to be cor
 JSON field: totpEnabled (boolean)."
     )]
     Status,
+    #[command(
+        about = "Disable authenticator protection",
+        after_long_help = "Login no longer asks for an authenticator code. Requires network access.
+Asks for confirmation; --no-input requires --yes.
+To protect login again, run account totp enable with a new secret.
+JSON field: totpEnabled (boolean)."
+    )]
+    Disable {
+        #[arg(long, help = "Approve this change without prompting")]
+        yes: bool,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum EmailMfaCommand {
+    #[command(
+        about = "Show whether email verification is enabled",
+        after_long_help = "Checks the current setting on the server.
+JSON field: emailMfaEnabled (boolean)."
+    )]
+    Status,
+    #[command(
+        about = "Require an email code at every login",
+        after_long_help = "JSON field: emailMfaEnabled (boolean)."
+    )]
+    Enable,
+    #[command(
+        about = "Stop asking for an email code at login",
+        after_long_help = "Asks for confirmation; --no-input requires --yes.
+Accounts without password login (SRP) are first asked for the password to set it up;
+ENTE_CLI_PASSWORD supplies it, and --no-input requires it.
+JSON field: emailMfaEnabled (boolean)."
+    )]
+    Disable {
+        #[arg(long, help = "Approve this change without prompting")]
+        yes: bool,
+    },
+}
+
+#[derive(Args)]
+pub struct ChangeEmailArgs {
+    #[command(flatten)]
+    pub selector: AccountSelector,
+    #[arg(
+        long,
+        value_enum,
+        help = "Saved app login; defaults to the only app, otherwise Photos"
+    )]
+    pub app: Option<App>,
+    #[arg(long, help = "New email address")]
+    pub email: Option<String>,
+    #[arg(
+        long,
+        value_name = "PATH|-",
+        help = "Read the otp string as JSON from a file or stdin"
+    )]
+    pub input: Option<PathBuf>,
+}
+
+const FAMILY_HELP: &str = "A family shares the admin's paid plan with up to five other Ente accounts.
+All family commands require network access. MEMBER is an ID or email from family view.
+Every command except leave prints the family afterwards, like family view.
+Removing a member or leaving asks for confirmation; --yes approves it and --no-input only disables prompts.";
+
+const FAMILY_VIEW_HELP: &str =
+    "JSON: storageBytes, usedBytes, expiresAt (RFC3339) and members, or null outside a family.
+Each member has id, email, status (admin, member or invited), admin, usedBytes and
+storageLimitBytes (null without a limit). Byte counts are integers.
+
+Examples:
+  ente account family create
+  ente account family member add bob@example.com
+  ente account family member set-limit bob@example.com --storage 100GB
+  ente account family member remove bob@example.com --yes";
+
+#[derive(Subcommand)]
+pub enum FamilyCommand {
+    #[command(about = "Show the family's storage and members", after_long_help = FAMILY_VIEW_HELP)]
+    View,
+    #[command(
+        about = "Start a family on your paid plan",
+        after_long_help = "Makes this account the family admin. Running it again changes nothing."
+    )]
+    Create,
+    #[command(
+        about = "Leave the family you joined",
+        after_long_help = "Your account returns to its own plan. The admin cannot leave their family.
+JSON: {\"left\": true}."
+    )]
+    Leave {
+        #[arg(long, help = "Approve this change without prompting")]
+        yes: bool,
+    },
+    #[command(about = "Invite, remove and limit members")]
+    Member {
+        #[command(subcommand)]
+        command: FamilyMemberCommand,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum FamilyMemberCommand {
+    #[command(
+        about = "Invite an Ente account to the family",
+        after_long_help = "Ente emails the invite; the member joins by accepting it.
+The account must already exist and must not have a paid plan or another family.
+Inviting a pending member again keeps the original invite."
+    )]
+    Add {
+        #[arg(help = "Email address of the account to invite")]
+        email: String,
+    },
+    #[command(
+        about = "Remove a member or cancel a pending invite",
+        after_long_help = "A removed member's account returns to its own plan; their data stays."
+    )]
+    Remove {
+        #[arg(help = "Member ID or email from family view")]
+        member: String,
+        #[arg(long, help = "Approve this change without prompting")]
+        yes: bool,
+    },
+    #[command(
+        about = "Limit how much of the family storage a member can use",
+        after_long_help = "Sizes accept KB, MB, GB and TB, case-insensitive, using powers of 1024; fractions are allowed.
+The limit cannot exceed the family storage or be below what the member already uses.
+--no-limit lets the member use any free family storage. Applies to members who have joined.
+
+Example:
+  ente account family member set-limit bob@example.com --storage 1.5TB",
+        group = ArgGroup::new("limit").required(true)
+    )]
+    SetLimit {
+        #[arg(help = "Member ID or email from family view")]
+        member: String,
+        #[arg(
+            long,
+            group = "limit",
+            value_name = "SIZE",
+            value_parser = crate::sizes::parse_storage,
+            help = "Storage limit, e.g. 500GB or 1.5TB"
+        )]
+        storage: Option<i64>,
+        #[arg(long, group = "limit", help = "Remove the member's limit")]
+        no_limit: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1113,7 +1457,9 @@ pub enum AdminUserCommand {
     #[command(
         about = "List users",
         after_long_help = "Lists users in creation order. Fetches all users matching --since before applying --limit.
---since accepts YYYY-MM-DD (midnight UTC) or RFC3339 with a timezone.
+--since accepts YYYY-MM-DD (00:00 local time at the start of that date), a local time such as 2026-01-01T09:00,
+or RFC3339 with a timezone.
+To list only new users, pass the last createdAt you saw to --since.
 JSON returns an array: id and email (strings), createdAt (RFC3339).
 Requires a login less than ten minutes old.
 
@@ -1123,7 +1469,7 @@ Example:
     List {
         #[command(flatten)]
         list: ListArgs,
-        #[arg(long, value_name = "WHEN", value_parser = crate::admin::parse_date, help = "Include users created strictly after this instant")]
+        #[arg(long, value_name = "WHEN", value_parser = crate::dates::parse_date, help = "Include users created strictly after this instant")]
         since: Option<i64>,
     },
     #[command(
@@ -1168,8 +1514,9 @@ Requires a login less than ten minutes old."
         after_long_help = "--no-limit sets 100 TB (100 × 1024^4 bytes) and expiry 100 calendar years from now.
 Alternatively supply --storage, --expires or both; omitted values stay unchanged.
 With neither, prompts to choose the preset or custom values. --no-input requires explicit values and --yes.
-Sizes accept MB, GB and TB, case-insensitive, using powers of 1024; fractions are allowed.
-Dates accept YYYY-MM-DD (00:00 UTC at the start of that date) or RFC3339 with a timezone.
+Sizes accept KB, MB, GB and TB, case-insensitive, using powers of 1024; fractions are allowed.
+Dates accept YYYY-MM-DD (00:00 local time at the start of that date), a local time such as 2027-12-31T18:00,
+or RFC3339 with a timezone.
 Shows old and new limits before confirmation. Paid plans are rejected.
 
 Example:
@@ -1192,9 +1539,9 @@ pub struct SubscriptionArgs {
     pub target: AdminTarget,
     #[arg(long, conflicts_with_all = ["storage", "expires"], help = "Set 100 TB of storage and another 100 years")]
     pub no_limit: bool,
-    #[arg(long, value_name = "SIZE", value_parser = crate::admin::parse_storage, help = "Storage limit, e.g. 500GB or 1.5TB")]
+    #[arg(long, value_name = "SIZE", value_parser = crate::sizes::parse_storage, help = "Storage limit, e.g. 500GB or 1.5TB")]
     pub storage: Option<i64>,
-    #[arg(long, value_name = "WHEN", value_parser = crate::admin::parse_date, help = "Expiry date or timestamp")]
+    #[arg(long, value_name = "WHEN", value_parser = crate::dates::parse_date, help = "Expiry date or timestamp")]
     pub expires: Option<i64>,
 }
 
@@ -1279,6 +1626,10 @@ mod tests {
                 "ente auth ",
                 "ente admin ",
                 "ente account totp ",
+                "ente account family ",
+                "ente account session ",
+                "ente account email-mfa ",
+                "ente account change-email",
             ]
             .iter()
             .any(|group| path.starts_with(group));

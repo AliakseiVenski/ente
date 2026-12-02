@@ -81,19 +81,9 @@ class FlagService {
 
   bool get enableVectorDb => hasGrantedMLConsent;
 
-  bool get usearchForSearch => true;
-
-  bool get usearchForSuggestions => true;
-
-  // Internal users only for now. Everyone once no heavy ML DB queries run in
-  // Dart anymore and internal users have soaked it for a while.
-  bool get rustMlDb => internalUser;
-
-  bool get rustMemories => internalUser;
-
   bool get newMemories => internalUser;
 
-  bool get rewind => internalUser;
+  bool get rewind => true;
 
   String get castUrl => flags.castUrl;
 
@@ -125,7 +115,7 @@ class FlagService {
 
   bool get enableMLInBackground => true;
 
-  bool get useRustForHeicDecoder => internalUser;
+  bool get useRustForHeicDecoder => true;
 
   bool get petEnabled => false;
 

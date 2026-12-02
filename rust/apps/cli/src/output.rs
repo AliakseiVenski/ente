@@ -6,11 +6,14 @@ use dialoguer::console::{Alignment, measure_text_width, pad_str};
 use ente_accounts::{
     admin::{Subscription, User, UserDetails},
     details::AccountDetails,
+    family::{Family, Member, MemberStatus},
+    sessions::ActiveSession,
 };
 use ente_location::{CityMatch, CountryGroup};
 use ente_photos::{
     collections::{Collection, Visibility},
     files::File,
+    people::Person,
 };
 use serde::Serialize;
 use serde_json::json as json_value;
@@ -84,6 +87,8 @@ pub struct FileView {
     owner_id: String,
     album_ids: Vec<String>,
     created_at: String,
+    #[serde(skip)]
+    photo_time: String,
     modified_at: Option<String>,
     updated_at: String,
     location: Option<LocationView>,
@@ -128,7 +133,7 @@ pub struct DuplicateAlbumView {
 }
 
 impl FileView {
-    pub fn new(file: File, album_ids: &[i64]) -> Result<Self> {
+    pub fn new(file: File, album_ids: &[i64], photo_time: i64) -> Result<Self> {
         Ok(Self {
             id: file.id.to_string(),
             name: file.name,
@@ -136,6 +141,10 @@ impl FileView {
             owner_id: file.owner_id.to_string(),
             album_ids: album_ids.iter().map(i64::to_string).collect(),
             created_at: timestamp(file.created_at_micros)?,
+            photo_time: DateTime::from_timestamp_micros(photo_time)
+                .context("timestamp is outside the supported range")?
+                .format("%Y-%m-%dT%H:%M:%S")
+                .to_string(),
             modified_at: file.modified_at_micros.map(timestamp).transpose()?,
             updated_at: timestamp(file.updated_at_micros)?,
             location: file.location.as_ref().map(|location| LocationView {
@@ -152,6 +161,39 @@ impl FileView {
             size_bytes: file.size,
             visibility: file.visibility.map(Visibility::name),
         })
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonView {
+    pub id: String,
+    pub name: String,
+    hidden: bool,
+    pub file_count: usize,
+}
+
+impl PersonView {
+    pub fn new(id: String, person: Person, file_count: usize) -> Self {
+        Self {
+            id,
+            name: person.name,
+            hidden: person.hidden,
+            file_count,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryView {
+    name: &'static str,
+    pub file_count: usize,
+}
+
+impl CategoryView {
+    pub fn new(name: &'static str, file_count: usize) -> Self {
+        Self { name, file_count }
     }
 }
 
@@ -233,6 +275,41 @@ impl SubscriptionView {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionView {
+    id: String,
+    current: bool,
+    device: String,
+    user_agent: String,
+    ip: String,
+    created_at: String,
+    last_used_at: String,
+}
+
+impl SessionView {
+    pub fn new(session: &ActiveSession) -> Result<Self> {
+        Ok(Self {
+            id: session.id.clone(),
+            current: session.is_current,
+            device: session.pretty_user_agent.clone(),
+            user_agent: session.user_agent.clone(),
+            ip: session.ip.clone(),
+            created_at: timestamp(session.created_at)?,
+            last_used_at: timestamp(session.last_used_at)?,
+        })
+    }
+
+    pub fn description(&self) -> String {
+        format!(
+            "{} ({}), last used {}",
+            escape_controls(&self.device),
+            escape_controls(&self.ip),
+            self.last_used_at
+        )
+    }
+}
+
 pub fn json(value: &impl Serialize) -> Result<()> {
     let mut stdout = std::io::stdout().lock();
     serde_json::to_writer(&mut stdout, value)?;
@@ -272,6 +349,26 @@ pub fn accounts(accounts: &[AccountView<'_>]) -> Result<()> {
         &rows,
     )?;
     Ok(())
+}
+
+pub fn sessions(sessions: &[ActiveSession], args: &ListArgs, as_json: bool) -> Result<()> {
+    list(
+        sessions.iter().map(SessionView::new),
+        args,
+        as_json,
+        ["CURRENT", "DEVICE", "IP", "LAST USED", "CREATED", "ID"],
+        "No sessions.",
+        |session| {
+            [
+                if session.current { "*" } else { "" }.to_owned(),
+                escape_controls(&session.device),
+                escape_controls(&session.ip),
+                session.last_used_at,
+                session.created_at,
+                escape_controls(&session.id),
+            ]
+        },
+    )
 }
 
 pub fn account(account: &AccountView<'_>) -> Result<()> {
@@ -332,14 +429,14 @@ pub fn files(
         files,
         args,
         as_json,
-        ["ID", "NAME", "TYPE", "CREATED", "SIZE", "ALBUMS"],
+        ["ID", "NAME", "TYPE", "DATE", "SIZE", "ALBUMS"],
         "No files.",
         |file| {
             [
                 file.id,
                 escape_controls(&file.name),
                 type_label(file.kind).to_owned(),
-                file.created_at,
+                file.photo_time,
                 file.size_bytes
                     .map(|bytes| bytes.to_string())
                     .unwrap_or_default(),
@@ -425,6 +522,43 @@ pub fn duplicate_groups(out: &mut impl Write, groups: &[&DuplicateGroupView]) ->
     Ok(())
 }
 
+pub fn people(
+    people: impl Iterator<Item = PersonView>,
+    args: &ListArgs,
+    as_json: bool,
+) -> Result<()> {
+    list(
+        people.map(Ok),
+        args,
+        as_json,
+        ["ID", "NAME", "FILES", "HIDDEN"],
+        "No people.",
+        |person| {
+            [
+                escape_controls(&person.id),
+                escape_controls(&person.name),
+                person.file_count.to_string(),
+                if person.hidden { "yes" } else { "no" }.to_owned(),
+            ]
+        },
+    )
+}
+
+pub fn categories(
+    categories: impl Iterator<Item = CategoryView>,
+    args: &ListArgs,
+    as_json: bool,
+) -> Result<()> {
+    list(
+        categories.map(Ok),
+        args,
+        as_json,
+        ["CATEGORY", "FILES"],
+        "No Discover categories.",
+        |category| [category.name.to_owned(), category.file_count.to_string()],
+    )
+}
+
 pub fn cities(
     cities: impl Iterator<Item = CityView>,
     args: &ListArgs,
@@ -475,13 +609,19 @@ pub fn file(file: &FileView) -> Result<()> {
             "Visibility",
             file.visibility.unwrap_or("unavailable").to_owned(),
         ),
+        ("Date", file.photo_time.clone()),
+    ];
+    if let Some(offset) = &file.offset_time {
+        fields.push(("UTC offset", escape_controls(offset)));
+    }
+    fields.extend([
         ("Created", file.created_at.clone()),
         ("Modified", file.modified_at.clone().unwrap_or_default()),
         ("Updated", file.updated_at.clone()),
         ("Owner", file.owner_id.clone()),
         ("Albums", file.album_ids.join(", ")),
         ("ID", file.id.clone()),
-    ];
+    ]);
     for (label, value) in [
         ("Caption", file.caption.as_deref().map(escape_controls)),
         (
@@ -489,11 +629,6 @@ pub fn file(file: &FileView) -> Result<()> {
             file.location
                 .as_ref()
                 .map(|l| format!("{}, {}", l.latitude, l.longitude)),
-        ),
-        ("Date/time", file.date_time.as_deref().map(escape_controls)),
-        (
-            "UTC offset",
-            file.offset_time.as_deref().map(escape_controls),
         ),
         ("Duration", file.duration_seconds.map(|s| format!("{s} s"))),
         ("Width", file.width.map(|w| w.to_string())),
@@ -559,10 +694,7 @@ pub fn usage(details: &AccountDetails, as_json: bool) -> Result<()> {
             json_value!({
                 "usedBytes": family.usage(),
                 "storageBytes": details.total_storage(),
-                "members": family.members.iter().map(|member| json_value!({
-                    "email": member.email, "status": member.status, "admin": member.is_admin,
-                    "usedBytes": member.usage, "storageLimitBytes": member.storage_limit,
-                })).collect::<Vec<_>>(),
+                "members": family.members.iter().map(family_member).collect::<Vec<_>>(),
             })
         });
         return json(&json_value!({
@@ -605,8 +737,8 @@ pub fn usage(details: &AccountDetails, as_json: bool) -> Result<()> {
                     let mut label = escape_controls(&member.email);
                     if member.is_admin {
                         label.push_str(" (admin)");
-                    } else if member.status != "ACCEPTED" {
-                        label.push_str(&format!(" ({})", member.status.to_lowercase()));
+                    } else if member.status == MemberStatus::Invited {
+                        label.push_str(" (invited)");
                     }
                     label
                 })
@@ -623,6 +755,69 @@ pub fn usage(details: &AccountDetails, as_json: bool) -> Result<()> {
         None => fields.push(("Family", "none".to_owned())),
     }
     write_fields(&fields)
+}
+
+fn member_status(status: MemberStatus) -> &'static str {
+    match status {
+        MemberStatus::Admin => "admin",
+        MemberStatus::Accepted => "member",
+        MemberStatus::Invited => "invited",
+    }
+}
+
+fn family_member(member: &Member) -> serde_json::Value {
+    json_value!({
+        "id": member.id,
+        "email": member.email,
+        "status": member_status(member.status),
+        "admin": member.is_admin,
+        "usedBytes": member.usage,
+        "storageLimitBytes": member.storage_limit,
+    })
+}
+
+pub fn family(family: Option<&Family>, as_json: bool) -> Result<()> {
+    let Some(family) = family else {
+        return if as_json {
+            json(&serde_json::Value::Null)
+        } else {
+            writeln!(std::io::stdout(), "Not in a family.").map_err(Into::into)
+        };
+    };
+    if as_json {
+        return json(&json_value!({
+            "storageBytes": family.total_storage(),
+            "usedBytes": family.usage(),
+            "expiresAt": timestamp(family.expiry_time)?,
+            "members": family.members.iter().map(family_member).collect::<Vec<_>>(),
+        }));
+    }
+    write_fields(&[
+        ("Storage", size(family.total_storage())),
+        ("Used", size(family.usage())),
+        ("Expires", timestamp(family.expiry_time)?),
+    ])?;
+    let rows = family
+        .members
+        .iter()
+        .map(|member| {
+            [
+                escape_controls(&member.email),
+                member_status(member.status).to_owned(),
+                size(member.usage),
+                member.storage_limit.map_or("none".to_owned(), size),
+                member.id.to_string(),
+            ]
+        })
+        .collect::<Vec<_>>();
+    let mut stdout = std::io::stdout().lock();
+    writeln!(stdout)?;
+    write_table(
+        &mut stdout,
+        ["EMAIL", "STATUS", "USED", "LIMIT", "ID"],
+        &rows,
+    )?;
+    Ok(())
 }
 
 pub fn storage_size(bytes: i64) -> String {
