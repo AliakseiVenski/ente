@@ -1131,16 +1131,6 @@ class _AlbumsTabState extends State<AlbumsTab>
             ],
           ),
         ),
-        // Absorb swipes that start in the system gesture zones, so bottom-edge
-        // swipes go to the system instead of scrolling the gallery grid.
-        if (MediaQuery.systemGestureInsetsOf(context).bottom > 0)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: MediaQuery.systemGestureInsetsOf(context).bottom,
-            child: const AbsorbPointer(child: SizedBox.expand()),
-          ),
         if (selectedAlbums != null && !_isSearchActive)
           AnimatedBuilder(
             animation: Listenable.merge([
