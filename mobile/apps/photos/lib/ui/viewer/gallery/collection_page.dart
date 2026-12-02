@@ -240,6 +240,15 @@ class _CollectionPageState extends State<CollectionPage> {
                       );
                     },
                   ),
+                  // Absorb touches in the system gesture zones so bottom-edge
+                  // swipes (home / task switcher) do not scroll the grid.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: MediaQuery.systemGestureInsetsOf(context).bottom,
+                    child: const AbsorbPointer(child: SizedBox.expand()),
+                  ),
                   FileSelectionOverlayBar(
                     galleryType,
                     _selectedFiles,
