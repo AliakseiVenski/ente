@@ -71,7 +71,7 @@ func (h *CollectionHandler) GetV2(c *gin.Context) {
 		handler.Error(c, stacktrace.Propagate(err, "Failed to get owned collections"))
 		return
 	}
-	sharedCollections, err := h.Controller.GetSharedWith(userID, sinceTime, app, nil)
+	sharedCollections, err := h.Controller.GetSharedWith(userID, sinceTime, app, nil, auth.AcceptsPQ(c))
 	if err != nil {
 		handler.Error(c, stacktrace.Propagate(err, "Failed to get shared collections"))
 		return
@@ -101,7 +101,7 @@ func (h *CollectionHandler) GetWithLimit(c *gin.Context) {
 		handler.Error(c, stacktrace.Propagate(err, "Failed to get owned collections"))
 		return
 	}
-	sharedCollections, err := h.Controller.GetSharedWith(userID, sharedSinceTime, app, &limit)
+	sharedCollections, err := h.Controller.GetSharedWith(userID, sharedSinceTime, app, &limit, auth.AcceptsPQ(c))
 	if err != nil {
 		handler.Error(c, stacktrace.Propagate(err, "Failed to get shared collections"))
 		return
@@ -430,8 +430,12 @@ func (h *CollectionHandler) GetDiffV2(c *gin.Context) {
 }
 
 func (h *CollectionHandler) GetFile(c *gin.Context) {
-	cID, _ := strconv.ParseInt(c.Query("collectionID"), 10, 64)
-	fileID, _ := strconv.ParseInt(c.Query("fileID"), 10, 64)
+	cID, collectionErr := strconv.ParseInt(c.Query("collectionID"), 10, 64)
+	fileID, fileErr := strconv.ParseInt(c.Query("fileID"), 10, 64)
+	if collectionErr != nil || fileErr != nil || cID <= 0 || fileID <= 0 {
+		handler.Error(c, ente.ErrBadRequest)
+		return
+	}
 	includePending := c.Query("includePending") == "true"
 	file, err := h.Controller.GetFile(c, cID, fileID, includePending)
 	if err != nil {

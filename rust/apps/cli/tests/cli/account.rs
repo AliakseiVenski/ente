@@ -1,5 +1,6 @@
 use super::*;
 use ente_accounts::{AccountsClient, AccountsClientConfig, signup::Signup};
+use ente_core::crypto;
 use mockito::Matcher;
 
 #[test]
@@ -142,7 +143,7 @@ async fn creation_retry_preserves_keys_and_recovers_after_an_accepted_upload() {
     let mut server = mockito::Server::new_async().await;
     let home = TestHome::new();
     let verify = server
-        .mock("POST", "/users/verify-email")
+        .mock("POST", "/users/verify-email?pq=true")
         .with_body(json!({"id": 42, "token": b64::encode_url_safe(b"token")}).to_string())
         .create_async()
         .await;
@@ -182,11 +183,11 @@ async fn creation_retry_preserves_keys_and_recovers_after_an_accepted_upload() {
     assert_eq!(home.read_encrypted_vault(), bytes);
     empty.remove_async().await;
     upload.remove_async().await;
+    let mut stored = signup["keys"]["attributes"].clone();
+    assert!(stored["pqKeyAttributes"].take().is_object());
     server
         .mock("GET", "/users/session-validity/v2")
-        .with_body(
-            json!({"hasSetKeys": true, "keyAttributes": signup["keys"]["attributes"]}).to_string(),
-        )
+        .with_body(json!({"hasSetKeys": true, "keyAttributes": stored}).to_string())
         .create_async()
         .await;
     server
@@ -196,7 +197,7 @@ async fn creation_retry_preserves_keys_and_recovers_after_an_accepted_upload() {
         .await;
     let attrs = srp_attributes(&mut server, signup, false).await;
     let details = server
-        .mock("GET", "/users/details/v2?memoryCount=false")
+        .mock("GET", "/users/details/v2")
         .with_status(403)
         .create_async()
         .await;
@@ -209,7 +210,7 @@ async fn creation_retry_preserves_keys_and_recovers_after_an_accepted_upload() {
     details.assert_async().await;
     details.remove_async().await;
     server
-        .mock("GET", "/users/details/v2?memoryCount=false")
+        .mock("GET", "/users/details/v2")
         .with_body(r#"{"email":"new@example.org"}"#)
         .create_async()
         .await;
@@ -240,6 +241,13 @@ async fn creation_retry_preserves_keys_and_recovers_after_an_accepted_upload() {
         serde_json::to_value(recovery.to_vec()).unwrap(),
         complete["accounts"][0]["identity"]["recovery_key"]
     );
+    let words = home.json(&["account", "verification-id", "--offline"]);
+    let registered_public_key =
+        b64::decode(signup["keys"]["attributes"]["publicKey"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        words["verificationId"],
+        ente_accounts::auth::verification_id(&registered_public_key).unwrap()
+    );
     verify.assert_async().await;
     verify.remove_async().await;
     attrs.assert_async().await;
@@ -255,14 +263,11 @@ async fn creation_retry_preserves_keys_and_recovers_after_an_accepted_upload() {
         .create_async()
         .await;
     let attrs = srp_attributes(&mut server, signup, true).await;
+    let (response, token) = login_response(&stored);
     let verify = server
-        .mock("POST", "/users/verify-email")
+        .mock("POST", "/users/verify-email?pq=true")
         .match_body(Matcher::PartialJson(json!({"ott": "654321"})))
-        .with_body(
-            json!({"id": 42, "keyAttributes": signup["keys"]["attributes"],
-                "token": b64::encode_url_safe(b"recovered")})
-            .to_string(),
-        )
+        .with_body(response.to_string())
         .create_async()
         .await;
     let old_signup = server
@@ -306,7 +311,7 @@ async fn creation_retry_preserves_keys_and_recovers_after_an_accepted_upload() {
     );
     assert_eq!(
         recovered["accounts"][0]["sessions"],
-        json!({"auth": {"token": b"recovered"}})
+        json!({"auth": {"token": token}})
     );
     verify.assert_async().await;
     old_signup.assert_async().await;
@@ -315,7 +320,7 @@ async fn creation_retry_preserves_keys_and_recovers_after_an_accepted_upload() {
     let logout = server
         .mock("POST", "/users/logout")
         .match_header("x-client-package", "io.ente.auth")
-        .match_header("x-auth-token", b64::encode_url_safe(b"recovered").as_str())
+        .match_header("x-auth-token", b64::encode_url_safe(&token).as_str())
         .create_async()
         .await;
     success(home.run(&["account", "logout"]));
@@ -343,7 +348,7 @@ async fn interactive_passkey_completion_saves_the_verified_account() {
         .create_async()
         .await;
     let verify = server
-        .mock("POST", "/users/verify-email")
+        .mock("POST", "/users/verify-email?pq=true")
         .match_body(Matcher::PartialJson(
             json!({"email": "new@example.org", "ott": "123456"}),
         ))
@@ -352,19 +357,21 @@ async fn interactive_passkey_completion_saves_the_verified_account() {
         )
         .create_async()
         .await;
+    let pq_secret_key = hpke::SecretKey::generate();
+    let master_key: Vec<u8> = serde_json::from_value(signup["keys"]["master_key"].clone()).unwrap();
+    let mut key_attributes = signup["keys"]["attributes"].clone();
+    key_attributes["pqKeyAttributes"] = json!(KeyAttributes::lock(
+        &pq_secret_key,
+        &Key::try_from_slice(&master_key).unwrap()
+    ));
+    let (response, token) = login_response(&key_attributes);
     let mut polls = Vec::new();
-    for (status, response) in [
-        (400, json!({})),
-        (
-            200,
-            json!({"id": 42, "keyAttributes": signup["keys"]["attributes"], "token": b64::encode_url_safe(b"passkey-token")}),
-        ),
-    ] {
+    for (status, response) in [(400, json!({})), (200, response)] {
         polls.push(
             server
                 .mock(
                     "GET",
-                    "/users/two-factor/passkeys/get-token?sessionID=passkey-session",
+                    "/users/two-factor/passkeys/get-token?sessionID=passkey-session&pq=true",
                 )
                 .match_header("x-client-package", "io.ente.auth")
                 .with_status(status)
@@ -375,11 +382,8 @@ async fn interactive_passkey_completion_saves_the_verified_account() {
         );
     }
     let details = server
-        .mock("GET", "/users/details/v2?memoryCount=false")
-        .match_header(
-            "x-auth-token",
-            b64::encode_url_safe(b"passkey-token").as_str(),
-        )
+        .mock("GET", "/users/details/v2")
+        .match_header("x-auth-token", b64::encode_url_safe(&token).as_str())
         .with_body(r#"{"email":"new@example.org"}"#)
         .create_async()
         .await;
@@ -402,11 +406,20 @@ async fn interactive_passkey_completion_saves_the_verified_account() {
     assert_eq!(account["selected"], true);
     assert_eq!(
         home.json(&["account", "token", "--app", "auth"]),
-        json!({"token": b64::encode_url_safe(b"passkey-token")})
+        json!({"token": b64::encode_url_safe(&token)})
     );
     assert_eq!(
         home.read_vault()["accounts"][0]["identity"]["master_key"],
         signup["keys"]["master_key"]
+    );
+    let public_key =
+        b64::decode(signup["keys"]["attributes"]["publicKey"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        home.json(&["account", "verification-id", "--offline"])["verificationId"],
+        ente_accounts::auth::verification_id(
+            &[public_key.as_slice(), pq_secret_key.public_key().as_bytes()].concat()
+        )
+        .unwrap()
     );
     attrs.assert_async().await;
     request.assert_async().await;
@@ -417,11 +430,25 @@ async fn interactive_passkey_completion_saves_the_verified_account() {
     }
 }
 
+fn login_response(attributes: &Value) -> (Value, Vec<u8>) {
+    let public_key = b64::decode(attributes["publicKey"].as_str().unwrap()).unwrap();
+    let token = [b"auth-token".as_slice(), &[7; 32]].concat();
+    let encrypted = crypto::sealed::seal(
+        &token,
+        &crypto::PublicKey::try_from_slice(&public_key).unwrap(),
+    )
+    .unwrap();
+    (
+        json!({"id": 42, "keyAttributes": attributes, "encryptedToken": b64::encode(&encrypted)}),
+        token,
+    )
+}
+
 pub(super) async fn mock_email_login(
     server: &mut mockito::ServerGuard,
 ) -> (Value, mockito::Mock, mockito::Mock) {
     let saved = serde_json::to_value(prepared(server).await).unwrap();
-    let attributes = &saved["keys"]["attributes"];
+    let (response, _) = login_response(&saved["keys"]["attributes"]);
     server
         .mock("GET", "/ping")
         .with_body(r#"{"message":"pong","id":"fixture"}"#)
@@ -429,18 +456,15 @@ pub(super) async fn mock_email_login(
         .await;
     let attrs = srp_attributes(server, &saved, true).await;
     let verify = server
-        .mock("POST", "/users/verify-email")
+        .mock("POST", "/users/verify-email?pq=true")
         .match_body(Matcher::PartialJson(
             json!({"email": "new@example.org", "ott": "654321"}),
         ))
-        .with_body(
-            json!({"id": 42, "keyAttributes": attributes, "token": b64::encode_url_safe(b"token")})
-                .to_string(),
-        )
+        .with_body(response.to_string())
         .create_async()
         .await;
     server
-        .mock("GET", "/users/details/v2?memoryCount=false")
+        .mock("GET", "/users/details/v2")
         .with_body(r#"{"email":"new@example.org"}"#)
         .create_async()
         .await;
@@ -621,6 +645,11 @@ fn creation_enrollment_and_login_across_processes() -> ente_test_support::TestRe
         assert_eq!(
             home.json(&["account", "recovery-key"]),
             second.json(&["account", "recovery-key", "--account", "personal"])
+        );
+        assert!(home.read_vault()["accounts"][0]["identity"]["pq_key_attributes"].is_object());
+        assert_eq!(
+            home.json(&["account", "verification-id", "--offline"]),
+            second.json(&["account", "verification-id", "--account", "personal"])
         );
         assert_eq!(
             second.json(&["auth", "api", "/users/details/v2"])["email"],
@@ -1018,13 +1047,150 @@ fn details_body(family: Value) -> String {
 }
 
 #[test]
+fn referrals_use_only_the_cap_reported_by_museum() {
+    let mut server = mockito::Server::new();
+    let home = TestHome::new();
+    home.seed(&server.url());
+    let view = server
+        .mock("GET", "/storage-bonus/referral-view")
+        .with_body(
+            json!({"planInfo": {"isEnabled": false, "storageInGB": 10}, "code": "EXAMPLE",
+            "enableApplyCode": false, "isFamilyMember": false, "claimedStorage": 15 * GB})
+            .to_string(),
+        )
+        .expect(8)
+        .create();
+    let stats = server
+        .mock("GET", "/storage-bonus/details")
+        .with_body(json!({"refCount": 4, "refUpgradeCount": 2, "hasAppliedCode": true}).to_string())
+        .expect(8)
+        .create();
+    for (cap, usable) in [
+        (None, None),
+        (Some(0), Some(0)),
+        (Some(5 * GB), Some(5 * GB)),
+        (Some(20 * GB), Some(15 * GB)),
+    ] {
+        let mut account: Value = serde_json::from_str(&details_body(Value::Null)).unwrap();
+        if let Some(cap) = cap {
+            account["referralStorageCap"] = json!(cap);
+        }
+        let details = server
+            .mock("GET", "/users/details/v2")
+            .with_body(account.to_string())
+            .expect(2)
+            .create();
+        let args = ["account", "referral", "view"];
+        let mut expected = json!({"code": "EXAMPLE", "isEnabled": false, "enableApplyCode": false,
+            "refCount": 4, "refUpgradeCount": 2,
+            "hasAppliedCode": true, "earnedBytes": 15 * GB});
+        if let Some(usable) = usable {
+            expected["usableBytes"] = json!(usable);
+        }
+        assert_eq!(home.json(&args), expected);
+        let plain = String::from_utf8(success(home.run(&args)).stdout).unwrap();
+        assert!(plain.contains("Referrals       paused"));
+        assert!(plain.contains("Can claim code  no"));
+        assert!(!plain.contains("Changes left"));
+        assert!(plain.contains("Earned          15 GB"));
+        assert_eq!(plain.contains("Usable"), usable.is_some());
+        details.assert();
+        details.remove();
+    }
+    view.assert();
+    stats.assert();
+}
+
+#[test]
+fn family_members_cannot_change_the_shared_referral_code() {
+    let mut server = mockito::Server::new();
+    let home = TestHome::new();
+    home.seed(&server.url());
+    let mut state = home.read_vault();
+    state["accounts"][0]["sessions"] = json!({"auth": {"token": [1]}, "locker": {"token": [2]}});
+    home.write_vault(&state);
+    let view = server
+        .mock("GET", "/storage-bonus/referral-view")
+        .match_header("x-client-package", "io.ente.locker")
+        .with_body(
+            json!({"planInfo": {"isEnabled": true, "storageInGB": 10}, "code": "ADMIN",
+            "enableApplyCode": false, "isFamilyMember": true, "claimedStorage": 0})
+            .to_string(),
+        )
+        .create();
+    let change = server
+        .mock("POST", "/storage-bonus/change-code")
+        .expect(0)
+        .create();
+    assert!(
+        failure(&home.run(&[
+            "account", "referral", "change", "NEWCODE", "--yes", "--app", "locker"
+        ]))
+        .contains("only the family admin")
+    );
+    view.assert();
+    change.assert();
+}
+
+#[test]
+fn referral_changes_need_confirmation_without_prompts() {
+    let home = TestHome::new();
+    for verb in ["change", "claim"] {
+        let error = failure(&home.run(&["account", "referral", verb, "NEWCODE", "--no-input"]));
+        assert!(error.contains("supply --yes"), "{error}");
+    }
+}
+
+#[test]
+fn locker_usage_shows_personal_and_family_limits_with_the_locker_login() {
+    let mut server = mockito::Server::new();
+    let home = TestHome::new();
+    home.seed(&server.url());
+    assert!(failure(&home.run(&["locker", "usage"])).contains("not logged into Ente Locker"));
+    seed_sessions(
+        &home,
+        &server.url(),
+        json!({"photos": {"token": [1]}, "locker": {"token": [2]}}),
+    );
+    assert!(
+        failure(&home.run(&["locker", "usage", "--offline"])).contains("requires network access")
+    );
+
+    for (family, files, storage, expected) in [
+        (false, 25, GB, "Files    25 / 1000\nStorage  1 GB / 10 GB\n"),
+        (
+            true,
+            120,
+            5 * GB / 2,
+            "Your files      25\nYour storage    1 GB\nFamily files    120 / 1000\nFamily storage  2.5 GB / 10 GB\n",
+        ),
+    ] {
+        let usage = json!({
+            "isPaid": true, "isFamily": family, "userFileCount": 25, "userStorage": GB,
+            "usedFileCount": files, "fileLimit": 1000, "remainingFileCount": 1000 - files,
+            "usedStorage": storage, "storageLimit": 10 * GB, "remainingStorage": 10 * GB - storage,
+        });
+        let request = server
+            .mock("GET", "/users/locker-usage")
+            .match_header("x-client-package", "io.ente.locker")
+            .match_header("x-auth-token", b64::encode_url_safe(&[2]).as_str())
+            .with_body(usage.to_string())
+            .expect(2)
+            .create();
+        assert_eq!(home.json(&["locker", "usage"]), usage);
+        let plain = success(home.run(&["locker", "usage"]));
+        assert_eq!(String::from_utf8(plain.stdout).unwrap(), expected);
+        request.assert();
+    }
+}
+
+#[test]
 fn usage_reads_account_details_with_the_saved_login() {
     let mut server = mockito::Server::new();
     let home = TestHome::new();
     home.seed(&server.url());
     let details = server
         .mock("GET", "/users/details/v2")
-        .match_query(Matcher::UrlEncoded("memoryCount".into(), "true".into()))
         .match_header("x-client-package", "io.ente.photos")
         .match_header("x-auth-token", b64::encode_url_safe(&[0xfb, 0xef]).as_str())
         .with_body(details_body(Value::Null))
@@ -1062,7 +1228,6 @@ fn family_usage_reports_the_admin_plan_and_the_member_limit() {
     body["subscription"]["expiryTime"] = json!(1);
     let details = server
         .mock("GET", "/users/details/v2")
-        .match_query(Matcher::Any)
         .with_body(body.to_string())
         .expect(2)
         .create();
@@ -1113,7 +1278,6 @@ fn family_usage_free_space_respects_both_quotas() {
         ]});
         let details = server
             .mock("GET", "/users/details/v2")
-            .match_query(Matcher::Any)
             .with_body(details_body(family))
             .expect(2)
             .create();
@@ -1139,7 +1303,6 @@ fn usage_counts_photos_files_and_needs_a_photos_login() {
     let home = TestHome::new();
     let details = server
         .mock("GET", "/users/details/v2")
-        .match_query(Matcher::Any)
         .match_header("x-client-package", "io.ente.photos")
         .match_header("x-auth-token", b64::encode_url_safe(&[0xfb, 0xef]).as_str())
         .with_body(details_body(Value::Null))
@@ -1182,7 +1345,6 @@ fn usage_reports_server_errors_and_refuses_offline_or_missing_accounts() {
     assert!(failure(&home.run(&["photos", "usage", "--account", "nobody"])).contains("nobody"));
     let details = server
         .mock("GET", "/users/details/v2")
-        .match_query(Matcher::Any)
         .with_status(503)
         .with_body("maintenance")
         .expect(1)
@@ -1203,7 +1365,6 @@ fn usage_marks_an_expired_plan() {
     body["subscription"]["expiryTime"] = json!(1_767_225_600_000_000i64);
     let details = server
         .mock("GET", "/users/details/v2")
-        .match_query(Matcher::Any)
         .with_body(body.to_string())
         .expect(2)
         .create();
@@ -1218,6 +1379,44 @@ fn usage_marks_an_expired_plan() {
         "{plain}"
     );
     details.assert();
+}
+
+#[test]
+fn verification_id_fails_when_the_login_has_ended() {
+    let mut server = mockito::Server::new();
+    let home = TestHome::new();
+    seed_sessions(
+        &home,
+        &server.url(),
+        json!({"photos": {"token": [0xfb, 0xef]}}),
+    );
+    let ended = server
+        .mock("GET", "/users/pq-key")
+        .with_status(401)
+        .create();
+    let output = home.run(&["account", "verification-id"]);
+    assert!(failure(&output).contains("this login has ended"));
+    assert!(output.stdout.is_empty());
+    ended.assert();
+    ended.remove();
+
+    let classical = home.json(&["account", "verification-id", "--offline"]);
+    let secret_key = ente_core::crypto::SecretKey::try_from_slice(&[0; 32]).unwrap();
+    let challenge =
+        ente_core::crypto::sealed::seal(b"pq-key-jwtjwt", &secret_key.public_key()).unwrap();
+    server
+        .mock("GET", "/users/pq-key")
+        .with_body(json!({"encryptedChallenge": b64::encode(&challenge)}).to_string())
+        .create();
+    let stored = server
+        .mock("PUT", "/users/pq-key")
+        .match_body(Matcher::PartialJson(json!({"challenge": "jwt"})))
+        .with_body_from_request(|request| request.body().unwrap().clone())
+        .create();
+    let id = home.json(&["account", "verification-id"]);
+    assert_ne!(id, classical);
+    assert_eq!(id, home.json(&["account", "verification-id", "--offline"]));
+    stored.assert();
 }
 
 #[test]

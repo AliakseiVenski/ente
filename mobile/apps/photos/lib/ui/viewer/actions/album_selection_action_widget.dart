@@ -2,8 +2,8 @@ import "dart:io";
 
 import "package:ente_components/hugeicons.dart";
 import "package:ente_strings/ente_strings.dart";
-import "package:flutter/material.dart";
 import "package:logging/logging.dart";
+import "package:material_ui/material_ui.dart";
 import "package:photos/core/configuration.dart";
 import "package:photos/core/constants.dart";
 import "package:photos/db/files_db.dart";
@@ -94,8 +94,14 @@ class _AlbumSelectionActionWidgetState
         isHomeSection && receivesAllSelectedAlbums;
     final showMixedEnteActions =
         isHomeSection && !ownsAllSelectedAlbums && !receivesAllSelectedAlbums;
+    final canShareSelectedAlbums =
+        widget.sectionType != UISectionType.archivedCollections &&
+        widget.sectionType != UISectionType.hiddenCollections &&
+        widget.selectedAlbums.albums.every(
+          (album) => album.isOwner(userID) || album.isAdmin(userID),
+        );
 
-    if (showOwnerActions) {
+    if (canShareSelectedAlbums) {
       items.add(
         SelectionSheetAction(
           labelText: context.strings.share,

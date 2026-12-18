@@ -1,10 +1,10 @@
 import "dart:async";
 import "dart:math";
 
-import "package:flutter/material.dart";
 import "package:flutter/scheduler.dart";
 import "package:flutter/services.dart";
 import "package:flutter_svg/flutter_svg.dart";
+import "package:material_ui/material_ui.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/src/rust/api/rewind_api.dart" as rust;
 import "package:photos/ui/rewind/copy/rewind_copy.dart";
@@ -153,7 +153,7 @@ class _PeopleRaceState extends State<_PeopleRace>
   int? get _pick => _reel && !_clip ? null : widget.page._pick;
 
   double get _top => _runners
-      .map((runner) => runner.person.photoCount)
+      .map((runner) => runner.person.fileCount)
       .fold(1, (a, b) => max(a, b))
       .toDouble();
 
@@ -319,7 +319,7 @@ class _PeopleRaceState extends State<_PeopleRace>
 
   void _finishInstantly() {
     for (final (i, runner) in _runners.indexed) {
-      _lanes[i].count = runner.person.photoCount.toDouble();
+      _lanes[i].count = runner.person.fileCount.toDouble();
     }
     _order = List.generate(_runners.length, (i) => i);
     for (final (rank, runner) in _order.indexed) {

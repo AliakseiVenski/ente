@@ -3,7 +3,11 @@ use std::{collections::BTreeMap, io::Write};
 use anyhow::{Context, Result, ensure};
 use dialoguer::{Confirm, Password, console::Term};
 use ente_accounts::{
-    DEFAULT_API_ORIGIN, lifecycle::TwoFactorSetup, security, sessions, signup::Signup,
+    DEFAULT_API_ORIGIN,
+    lifecycle::TwoFactorSetup,
+    login::{LoginResult, verify_email},
+    security, sessions,
+    signup::Signup,
 };
 use ente_core::{b64, crypto::Key};
 use serde::{Deserialize, Serialize};
@@ -136,7 +140,7 @@ pub async fn create(args: CreateArgs, options: &Options) -> Result<(State, usize
             );
         }
         let mut supplied = credentials.as_mut().and_then(|input| input.otp.take());
-        let response = loop {
+        loop {
             let code = Zeroizing::new(if interactive {
                 Password::new()
                     .with_prompt("Email verification code")
@@ -144,16 +148,19 @@ pub async fn create(args: CreateArgs, options: &Options) -> Result<(State, usize
             } else {
                 supplied.take().context("creation requires otp in --input; request it with account request-otp --email EMAIL")?
             });
-            match client.verify_email(&email, &code, None).await {
-                Ok(response) => break response,
+            match verify_email(&client, &email, &code, None).await {
+                Ok(LoginResult::Signup(signup)) => break *signup,
+                Ok(_) => {
+                    return Err(ente_accounts::Error::AccountAlreadyExists).context(
+                        "cannot create this account; use account login for an existing account",
+                    );
+                }
                 Err(ente_accounts::Error::IncorrectEmailVerificationCode) if interactive => {
                     eprintln!("Incorrect verification code. Try again.")
                 }
                 Err(error) => return Err(error.into()),
             }
-        };
-        Signup::verified(email.clone(), response)
-            .context("cannot create this account; use account login for an existing account")?
+        }
     };
     let password = Zeroizing::new(match credentials.as_mut() {
         Some(input) => std::mem::take(&mut input.password),
@@ -204,7 +211,10 @@ pub async fn create(args: CreateArgs, options: &Options) -> Result<(State, usize
     vault.save()?;
     let access = vault.release();
     let mut authenticated = signup.finish(&client).await?;
-    let email = client.email().await?;
+    let email = client
+        .with_auth_token(b64::encode_url_safe(&authenticated.secrets.token))
+        .email()
+        .await?;
     let (identity, session) = login::saved_keys(&mut authenticated)?;
     let mut vault = access.open()?;
     let pending = vault
@@ -399,7 +409,7 @@ pub async fn session(
     let state = State::load()?;
     let account = &state.accounts[state.resolve(selected)?];
     let app = account.app(app)?;
-    let session = api::session(account, app)?;
+    let session = api::session(account, app, !options.offline).await?;
     let mut active = sessions::list(&session).await.map_err(|error| match error {
         ente_accounts::Error::SessionIdsUnsupported => anyhow::anyhow!(
             "this Ente server does not return session IDs; listing sessions requires a current Museum release"
@@ -467,7 +477,7 @@ pub async fn email_mfa(
     }
     let state = State::load()?;
     let account = &state.accounts[state.resolve(selected)?];
-    let session = api::session(account, account.app(app)?)?;
+    let session = api::session(account, account.app(app)?, !options.offline).await?;
     let enabled = match command {
         EmailMfaCommand::Status => {
             let status = security::get_email_mfa_status(&session).await?;
@@ -541,7 +551,7 @@ pub async fn change_email(args: ChangeEmailArgs, options: &Options) -> Result<()
     let account = &state.accounts[index];
     let app = account.app(args.app)?;
     let email = login::email(args.email, None, interactive)?;
-    let session = api::session(account, app)?;
+    let session = api::session(account, app, !options.offline).await?;
     if interactive {
         api::accounts_client(&account.origin, app)?
             .send_otp(&email, "change", false)

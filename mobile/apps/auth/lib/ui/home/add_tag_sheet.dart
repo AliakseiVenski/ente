@@ -11,7 +11,7 @@ import 'package:ente_auth/ui/utils/icon_utils.dart';
 import 'package:ente_auth/utils/dialog_util.dart';
 import 'package:ente_components/ente_components.dart';
 import 'package:ente_strings/ente_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AddTagSheet extends StatefulWidget {
   final List<Code> selectedCodes;
@@ -150,6 +150,9 @@ class _AddTagSheetState extends State<AddTagSheet> {
                                 context,
                                 iconData.trim(),
                                 width: 28,
+                                iconSrc: code.display.isCustomIcon
+                                    ? code.display.iconSrc
+                                    : null,
                               ),
                             ),
                           ),
@@ -190,6 +193,7 @@ class _AddTagSheetState extends State<AddTagSheet> {
                               tag,
                             );
                             return TagChip(
+                              backgroundColor: colors.fillLight,
                               label: tag,
                               selected: isSelected,
                               onTap: () {
@@ -204,6 +208,7 @@ class _AddTagSheetState extends State<AddTagSheet> {
                             );
                           }),
                           TagChip(
+                            backgroundColor: colors.fillLight,
                             label: context.strings.addNew,
                             leading: const Icon(Icons.add),
                             onTap: _showCreateTagDialog,

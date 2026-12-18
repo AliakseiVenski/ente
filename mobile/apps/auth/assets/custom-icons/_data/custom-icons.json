@@ -13,7 +13,8 @@
       "title": "23andme"
     },
     {
-      "title": "3Commas"
+      "title": "3Commas",
+      "fill": true
     },
     {
       "title": "Aadhaar",
@@ -57,7 +58,8 @@
     },
     {
       "title": "aero.zip",
-      "slug": "aero_zip"
+      "slug": "aero_zip",
+      "hex": "6FD753"
     },
     {
       "title": "Affiliprint",
@@ -66,7 +68,8 @@
     },
     {
       "title": "Ahrefs",
-      "slug": "ahrefs"
+      "slug": "ahrefs",
+      "fill": true
     },
     {
       "title": "AIDA",
@@ -85,11 +88,13 @@
     },
     {
       "title": "AirVPN",
-      "slug": "airvpn"
+      "slug": "airvpn",
+      "fill": true
     },
     {
       "title": "AJ Bell",
-      "slug": "aj_bell"
+      "slug": "aj_bell",
+      "fill": true
     },
     {
       "title": "aliyun",
@@ -156,7 +161,12 @@
       "title": "AppFolio",
       "altNames": [
         "FolioSpace"
-      ]
+      ],
+      "fill": true
+    },
+    {
+      "title": "AppQR",
+      "fill": true
     },
     {
       "title": "AR24",
@@ -184,6 +194,14 @@
       "title": "Aternos",
       "slug": "aternos"
     },
+	{
+      "title": "audiofire"
+    },
+    {
+      "title": "audiohub",
+      "hex": "440358",
+      "fill": true
+    },
     {
       "title": "Autenti",
       "slug": "autenti"
@@ -203,7 +221,9 @@
       "altNames": [
         "avenue.us",
         "Avenue Securities"
-      ]
+      ],
+      "hex": "00271F",
+      "fill": true
     },
     {
       "title": "AvistaZ.to",
@@ -218,7 +238,9 @@
     },
     {
       "title": "AzurWare",
-      "slug": "azurware"
+      "slug": "azurware",
+      "hex": "000000",
+      "fill": true
     },
     {
       "title": "Badlion",
@@ -245,14 +267,17 @@
     },
     {
       "title": "Band",
-      "slug": "band"
+      "slug": "band",
+      "fill": true
     },
     {
       "title": "Barberia",
       "slug": "barberia",
       "altNames": [
         "Barberia Master"
-      ]
+      ],
+      "hex": "262428",
+      "fill": true
     },
     {
       "title": "Basebuilder",
@@ -271,7 +296,8 @@
       "title": "Beefree"
     },
     {
-      "title": "Belo"
+      "title": "Belo",
+      "fill": true
     },
     {
       "title": "Best Buy",
@@ -279,34 +305,42 @@
       "altNames": [
         "BestBuy",
         "bestbuy.com"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Bethesda",
+      "hex": "000000",
+      "fill": true,
       "altNames": [
         "Bethesda Softworks"
       ]
     },
     {
-      "title": "Betterment"
+      "title": "Betterment",
+      "hex": "FFC729"
     },
     {
       "title": "Binance",
       "slug": "binance_exchange",
+      "hex": "F0B90B",
       "altNames": [
         "币安"
       ]
     },
     {
       "title": "Binance TR",
-      "slug": "binance_tr"
+      "slug": "binance_tr",
+      "hex": "0B0C14",
+      "fill": true
     },
     {
       "title": "BinanceUS",
       "slug": "binance_us",
       "altNames": [
         "Binance US"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Binghamton University",
@@ -323,7 +357,8 @@
     },
     {
       "title": "Bitazza",
-      "slug": "bitazza"
+      "slug": "bitazza",
+      "hex": "10F48B"
     },
     {
       "title": "Bitbuy"
@@ -332,11 +367,13 @@
       "title": "Bitfinex"
     },
     {
-      "title": "bitget"
+      "title": "bitget",
+      "fill": true
     },
     {
       "title": "bitget wallet",
-      "slug": "bitget_wallet"
+      "slug": "bitget_wallet",
+      "fill": true
     },
     {
       "title": "Bitkub",
@@ -364,7 +401,8 @@
       "title": "Bitvavo"
     },
     {
-      "title": "Bitwarden"
+      "title": "Bitwarden",
+      "fill": true
     },
     {
       "title": "Biznet",
@@ -407,14 +445,17 @@
       "title": "Booking",
       "altNames": [
         "Booking.com"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "BorgBase",
       "slug": "borg_base",
       "altNames": [
         "borg"
-      ]
+      ],
+      "hex": "263238",
+      "fill": true
     },
     {
       "title": "Borrowell",
@@ -433,7 +474,16 @@
       "title": "btcturk"
     },
     {
-      "title": "Buenbit"
+      "title": "Buenbit",
+      "fill": true
+    },
+    {
+      "title": "Bugcrowd",
+      "slug": "bugcrowd",
+      "altNames": [
+        "bugcrowd.com",
+        "login.hackers.bugcrowd.com"
+      ]
     },
     {
       "title": "Bugzilla"
@@ -449,7 +499,8 @@
       "title": "Businessolver",
       "altNames": [
         "benefitsolver"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "ButterflyMX",
@@ -475,10 +526,12 @@
     },
     {
       "title": "Canada Life",
-      "slug": "canada_life"
+      "slug": "canada_life",
+      "fill": true
     },
     {
-      "title": "Canva"
+      "title": "Canva",
+      "fill": true
     },
     {
       "title": "Capacities",
@@ -510,10 +563,13 @@
     },
     {
       "title": "CERN",
-      "slug": "cern"
+      "slug": "cern",
+      "fill": true
     },
     {
-      "title": "ChangeNOW"
+      "title": "ChangeNOW",
+      "hex": "2B2B36",
+      "fill": true
     },
     {
       "title": "Channel Island Hosting",
@@ -527,7 +583,8 @@
         "schwab",
         "charles-schwab",
         "charles schwab"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Chaturbate",
@@ -580,10 +637,12 @@
       "slug": "cocos_capital",
       "altNames": [
         "cocos crypto"
-      ]
+      ],
+      "fill": true
     },
     {
-      "title": "Coinbase"
+      "title": "Coinbase",
+      "fill": true
     },
     {
       "title": "Coincheck",
@@ -648,7 +707,8 @@
     },
     {
       "title": "Control D",
-      "slug": "controld"
+      "slug": "controld",
+      "hex": "5FD800"
     },
     {
       "title": "Coolify",
@@ -690,10 +750,13 @@
       ]
     },
     {
-      "title": "CSAM"
+      "title": "CSAM",
+      "fill": true
     },
     {
-      "title": "CSFloat"
+      "title": "CSFloat",
+      "hex": "2F333E",
+      "fill": true
     },
     {
       "title": "CSGORoll",
@@ -713,6 +776,7 @@
     },
     {
       "title": "Cwallet",
+      "fill": true,
       "altNames": [
         "cwallet",
         "c-wallet",
@@ -806,11 +870,15 @@
       "title": "DirectAdmin"
     },
     {
-      "title": "Discourse"
+      "title": "Discourse",
+      "hex": "000000",
+      "fill": true
     },
     {
       "title": "DLsite",
-      "slug": "dlsite"
+      "slug": "dlsite",
+      "hex": "082A83",
+      "fill": true
     },
     {
       "title": "DMarket"
@@ -867,10 +935,12 @@
       "altNames": [
         "Donanım Haber",
         "Donanim Haber"
-      ]
+      ],
+      "fill": true
     },
     {
-      "title": "Doppler"
+      "title": "Doppler",
+      "fill": true
     },
     {
       "title": "DreamHost Panel",
@@ -909,13 +979,16 @@
     },
     {
       "title": "eClinicalWorks",
-      "slug": "eclinicalworks"
+      "slug": "eclinicalworks",
+      "hex": "19344C",
+      "fill": true
     },
     {
       "title": "ecloud",
       "altNames": [
         "Murena"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Ecobee",
@@ -926,7 +999,8 @@
       "slug": "electronic_arts",
       "altNames": [
         "EA"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Electrum"
@@ -952,7 +1026,7 @@
     },
     {
       "title": "ente",
-      "hex": "1DB954"
+      "fill": true
     },
     {
       "title": "Epic Games",
@@ -970,7 +1044,9 @@
       ]
     },
     {
-      "title": "Esketit"
+      "title": "Esketit",
+      "hex": "0B042C",
+      "fill": true
     },
     {
       "title": "ESL",
@@ -981,7 +1057,8 @@
       ]
     },
     {
-      "title": "Estateguru"
+      "title": "Estateguru",
+      "fill": true
     },
     {
       "title": "EVEOnline",
@@ -996,7 +1073,8 @@
       "slug": "exaroton",
       "altNames": [
         "Exaroton"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "ExoticaZ.to",
@@ -1005,6 +1083,10 @@
     {
       "title": "Experian",
       "slug": "experian"
+    },
+    {
+      "title": "Facebook",
+      "fill": true
     },
     {
       "title": "Fanatical",
@@ -1017,7 +1099,8 @@
       "title": "Fansly"
     },
     {
-      "title": "Fastmail"
+      "title": "Fastmail",
+      "fill": true
     },
     {
       "title": "Federal Student Aid",
@@ -1049,10 +1132,12 @@
     },
     {
       "title": "Finanzfluss",
-      "slug": "finanzfluss"
+      "slug": "finanzfluss",
+      "fill": true
     },
     {
-      "title": "Finary"
+      "title": "Finary",
+      "hex": "F1C086"
     },
     {
       "title": "Firefox",
@@ -1062,7 +1147,8 @@
       ]
     },
     {
-      "title": "Fiwind"
+      "title": "Fiwind",
+      "fill": true
     },
     {
       "title": "Floxar",
@@ -1137,10 +1223,12 @@
       "title": "GitLab"
     },
     {
-      "title": "GMX"
+      "title": "GMX",
+      "fill": true
     },
     {
       "title": "GoDaddy",
+      "hex": "1BDBDB",
       "altNames": [
         "GoDaddy"
       ]
@@ -1161,7 +1249,8 @@
       "slug": "gosuslugi",
       "altNames": [
         "Госуслуги"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "GOV.UK",
@@ -1186,10 +1275,23 @@
       "altNames": [
         "green man gaming",
         "gmg"
+      ],
+      "hex": "000000",
+      "fill": true
+    },
+    {
+      "title": "Grok Build",
+      "slug": "grokbuild",
+      "hex": "000000",
+      "altNames": [
+        "Cursor",
+        "Cursor AI"
       ]
     },
     {
-      "title": "Guideline"
+      "title": "Guideline",
+      "hex": "150A45",
+      "fill": true
     },
     {
       "title": "guns.lol"
@@ -1198,11 +1300,14 @@
       "title": "Gusto"
     },
     {
-      "title": "Habbo"
+      "title": "Habbo",
+      "hex": "211C1D",
+      "fill": true
     },
     {
       "title": "HaloPSA",
-      "slug": "halo"
+      "slug": "halo",
+      "fill": true
     },
     {
       "title": "HARDRADA",
@@ -1216,7 +1321,8 @@
       "title": "Hivelocity"
     },
     {
-      "title": "Hornbach"
+      "title": "Hornbach",
+      "fill": true
     },
     {
       "title": "Hover"
@@ -1227,7 +1333,9 @@
         "HP Enterprise",
         "Hewlett Packard Enterprise",
         "Hewlett-Packard Enterprise"
-      ]
+      ],
+      "hex": "000000",
+      "fill": true
     },
     {
       "title": "HRDocumentBox",
@@ -1240,6 +1348,7 @@
     {
       "title": "HSA Bank",
       "slug": "hsa_bank",
+      "hex": "00D993",
       "altNames": [
         "hsa bank",
         "hsabank"
@@ -1250,14 +1359,16 @@
       "slug": "htw-berlin"
     },
     {
-      "title": "HTX"
+      "title": "HTX",
+      "hex": "212121"
     },
     {
       "title": "Hudu"
     },
     {
       "title": "Hueber",
-      "slug": "hueber"
+      "slug": "hueber",
+      "fill": true
     },
     {
       "title": "HuggingFace",
@@ -1267,7 +1378,8 @@
     },
     {
       "title": "Hulu",
-      "slug": "hulu"
+      "slug": "hulu",
+      "hex": "1CE783"
     },
     {
       "title": "Hustix Macro",
@@ -1275,7 +1387,8 @@
       "altNames": [
         "Hustix",
         "hustix-macro"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Hytale",
@@ -1299,14 +1412,27 @@
     },
     {
       "title": "IceDrive",
-      "slug": "ice_drive"
+      "slug": "ice_drive",
+      "fill": true
     },
     {
       "title": "ICONOMI"
     },
     {
       "title": "ID.me",
-      "slug": "id_me"
+      "slug": "id_me",
+      "hex": "000000",
+      "fill": true
+    },
+    {
+      "title": "IDCiber",
+      "slug": "idciber",
+      "altNames": [
+        "IDCiber Membros",
+        "idciber.org",
+        "Instituto de Defesa Cibernetica",
+        "Instituto de Defesa Cibernética"
+      ]
     },
     {
       "title": "IDrive",
@@ -1328,10 +1454,12 @@
       ]
     },
     {
-      "title": "Infomaniak"
+      "title": "Infomaniak",
+      "fill": true
     },
     {
-      "title": "ING"
+      "title": "ING",
+      "fill": true
     },
     {
       "title": "Instagram"
@@ -1377,7 +1505,8 @@
     },
     {
       "title": "IVPN",
-      "slug": "ivpn"
+      "slug": "ivpn",
+      "fill": true
     },
     {
       "title": "Jagex",
@@ -1423,10 +1552,13 @@
     },
     {
       "title": "JumpCloud",
-      "slug": "jumpcloud"
+      "slug": "jumpcloud",
+      "hex": "000000",
+      "fill": true
     },
     {
-      "title": "Kagi"
+      "title": "Kagi",
+      "fill": true
     },
     {
       "title": "Karlsruhe Institute of Technology",
@@ -1452,7 +1584,8 @@
       "slug": "keyhelp"
     },
     {
-      "title": "Kick"
+      "title": "Kick",
+      "hex": "53FC18"
     },
     {
       "title": "Kite"
@@ -1473,7 +1606,8 @@
       "altNames": [
         "Known Host",
         "KnownHost.com"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Ko-fi",
@@ -1484,7 +1618,9 @@
       ]
     },
     {
-      "title": "Koofr"
+      "title": "Koofr",
+      "hex": "263238",
+      "fill": true
     },
     {
       "title": "Kotas",
@@ -1516,7 +1652,8 @@
       "slug": "laposte"
     },
     {
-      "title": "Labcorp"
+      "title": "Labcorp",
+      "fill": true
     },
     {
       "title": "LabyMod",
@@ -1604,7 +1741,8 @@
     },
     {
       "title": "LinkedIn",
-      "slug": "linkedin"
+      "slug": "linkedin",
+      "fill": true
     },
     {
       "title": "Linus Tech Tips",
@@ -1613,7 +1751,8 @@
         "LTT",
         "Linus Tech Tips Forums",
         "LTT Forums"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Linux.Do",
@@ -1677,7 +1816,8 @@
       "altNames": [
         "managemyhealth",
         "Manage My Health NZ"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "MangaDex",
@@ -1727,7 +1867,8 @@
       "slug": "mein_grundeinkommen"
     },
     {
-      "title": "Memed"
+      "title": "Memed",
+      "fill": true
     },
     {
       "title": "Mercado Libre",
@@ -1764,7 +1905,9 @@
       ]
     },
     {
-      "title": "Mintos"
+      "title": "Mintos",
+      "hex": "000000",
+      "fill": true
     },
     {
       "title": "Mistral",
@@ -1835,7 +1978,8 @@
       "slug": "myheritage",
       "altNames": [
         "MyHeritage"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "myHSA",
@@ -1911,7 +2055,8 @@
     },
     {
       "title": "NEXO",
-      "slug": "nexo"
+      "slug": "nexo",
+      "fill": true
     },
     {
       "title": "Nextcloud",
@@ -1923,6 +2068,9 @@
     {
       "title": "ngrok",
       "hex": "858585"
+    },
+    {
+      "title": "NI Direct"
     },
     {
       "title": "Ninety One",
@@ -1944,7 +2092,9 @@
       "slug": "njtransit",
       "altNames": [
         "NJ Transit"
-      ]
+      ],
+      "hex": "1A2B57",
+      "fill": true
     },
     {
       "title": "NoIp",
@@ -1953,7 +2103,8 @@
         "No IP",
         "No-IP",
         "noip.com"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "nordvpn",
@@ -1976,7 +2127,9 @@
       ]
     },
     {
-      "title": "Notesnook"
+      "title": "Notesnook",
+      "hex": "000000",
+      "fill": true
     },
     {
       "title": "Notion"
@@ -2007,6 +2160,9 @@
       ]
     },
     {
+      "title": "NZBGeek"
+    },
+    {
       "title": "OCENSA",
       "slug": "ocensa"
     },
@@ -2029,7 +2185,9 @@
     },
     {
       "title": "Onidel",
-      "slug": "onidel"
+      "slug": "onidel",
+      "hex": "000000",
+      "fill": true
     },
     {
       "title": "Online Payment Platform",
@@ -2049,7 +2207,8 @@
       "altNames": [
         "openobserve.ai",
         "openobserve ai"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "OpenRouter",
@@ -2061,7 +2220,8 @@
       "slug": "opera",
       "altNames": [
         "auth.opera.com"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Oracle Cloud",
@@ -2076,7 +2236,8 @@
       "slug": "pandadoc",
       "altNames": [
         "PandaDoc"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Pangolin",
@@ -2120,7 +2281,8 @@
       "title": "PayPal"
     },
     {
-      "title": "Payworks"
+      "title": "Payworks",
+      "fill": true
     },
     {
       "title": "PBTech",
@@ -2129,7 +2291,8 @@
     },
     {
       "title": "pCloud",
-      "slug": "pcloud"
+      "slug": "pcloud",
+      "fill": true
     },
     {
       "title": "PCPartPicker",
@@ -2165,10 +2328,23 @@
     },
     {
       "title": "Perkbox",
-      "slug": "perkbox"
+      "slug": "perkbox",
+      "fill": true
+    },
+    {
+      "title": "Phazil",
+      "fill": true
+    },
+	{
+      "title": "PiKVM",
+      "fill": true
     },
     {
       "title": "Pingvin Share"
+    },
+    {
+      "title": "Pinterest",
+      "fill": true
     },
     {
       "title": "Pionex",
@@ -2204,10 +2380,12 @@
       "hex": "2E5CFF"
     },
     {
-      "title": "Porkbun"
+      "title": "Porkbun",
+      "fill": true
     },
     {
-      "title": "Posteo"
+      "title": "Posteo",
+      "fill": true
     },
     {
       "title": "Postmark",
@@ -2245,7 +2423,9 @@
     },
     {
       "title": "Privacy.com",
-      "slug": "privacy"
+      "slug": "privacy",
+      "hex": "232320",
+      "fill": true
     },
     {
       "title": "PrivateHD.to",
@@ -2288,12 +2468,22 @@
       "hex": "000000"
     },
     {
+      "title": "PUC Minas",
+      "slug": "pucminas",
+      "altNames": [
+        "PUC Minas Canvas",
+        "pucminas.br",
+        "pucminas.edu.br"
+      ]
+    },
+    {
       "title": "Pufferfish Host",
       "slug": "pufferfish_host"
     },
     {
       "title": "Pushover",
-      "slug": "pushover"
+      "slug": "pushover",
+      "fill": true
     },
     {
       "title": "Quinncia"
@@ -2317,7 +2507,8 @@
       "altNames": [
         "R10",
         "r10.net"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Racket Coach",
@@ -2361,7 +2552,8 @@
     {
       "title": "RealVNC",
       "slug": "realvnc",
-      "hex": "488aec"
+      "hex": "488aec",
+      "fill": true
     },
     {
       "title": "Rebrandly",
@@ -2414,17 +2606,29 @@
     },
     {
       "title": "Reolink",
-      "slug": "reolink"
+      "slug": "reolink",
+      "fill": true
     },
     {
       "title": "Restream",
       "slug": "restream",
       "altNames": [
         "restream.io"
-      ]
+      ],
+      "hex": "000000",
+      "fill": true
     },
     {
-      "title": "Ripio"
+      "title": "Retrace",
+      "altNames": [
+        "Retrace AI",
+        "retraceai"
+      ],
+      "hex": "08090A"
+    },
+    {
+      "title": "Ripio",
+      "fill": true
     },
     {
       "title": "RippleMatch",
@@ -2433,6 +2637,10 @@
     {
       "title": "Rockstar Games",
       "slug": "rockstar_games"
+    },
+	{
+      "title": "roombeats",
+      "fill": true
     },
     {
       "title": "Rose-Hulman Institute of Technology",
@@ -2443,10 +2651,12 @@
         "Rose Hulman",
         "Rose Hulman Institute of Technology",
         "RHIT"
-      ]
+      ],
+      "fill": true
     },
     {
-      "title": "RuneMate"
+      "title": "RuneMate",
+      "fill": true
     },
     {
       "title": "RuneScape Wiki",
@@ -2468,7 +2678,8 @@
       "title": "Samsung",
       "altNames": [
         "Samsung Account"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "SBI",
@@ -2515,7 +2726,13 @@
     },
     {
       "title": "Sherweb",
-      "slug": "sherweb"
+      "slug": "sherweb",
+      "hex": "000000",
+      "fill": true
+    },
+    {
+      "title": "SignWell",
+      "fill": true
     },
     {
       "title": "SimpleLogin"
@@ -2528,7 +2745,8 @@
       ]
     },
     {
-      "title": "Sipgate"
+      "title": "Sipgate",
+      "hex": "212121"
     },
     {
       "title": "Skiff",
@@ -2556,7 +2774,8 @@
       ]
     },
     {
-      "title": "Smouter"
+      "title": "Smouter",
+      "fill": true
     },
     {
       "title": "SMSFAST",
@@ -2573,7 +2792,8 @@
       ]
     },
     {
-      "title": "SMTP2GO"
+      "title": "SMTP2GO",
+      "hex": "212121"
     },
     {
       "title": "Snapchat"
@@ -2594,11 +2814,17 @@
       "hex": "1D4ED8"
     },
     {
+      "title": "Spotify",
+      "fill": true
+    },
+    {
       "title": "Square Enix",
       "slug": "square_enix",
       "altNames": [
         "Square Enix ID"
-      ]
+      ],
+      "hex": "000000",
+      "fill": true
     },
     {
       "title": "Standard Notes",
@@ -2611,7 +2837,9 @@
         "Starbreeze Account",
         "PAYDAY",
         "PAYDAY 3"
-      ]
+      ],
+      "hex": "000000",
+      "fill": true
     },
     {
       "title": "Startmail",
@@ -2629,7 +2857,9 @@
       "title": "Stoat",
       "altNames": [
         "stoat.chat"
-      ]
+      ],
+      "hex": "272038",
+      "fill": true
     },
     {
       "title": "STRATO",
@@ -2646,10 +2876,20 @@
     },
     {
       "title": "Supercell",
-      "slug": "supercell"
+      "slug": "supercell",
+      "hex": "000000",
+      "fill": true
     },
     {
       "title": "Surfshark"
+    },
+    {
+      "title": "Sync.com",
+      "slug": "synccom",
+      "hex": "00ADEF",
+      "altNames": [
+        "Sync"
+      ]
     },
     {
       "title": "Synology DSM",
@@ -2686,14 +2926,21 @@
         "tebex",
         "tebex.io",
         "buycraft"
-      ]
+      ],
+      "hex": "101010",
+      "fill": true
     },
     {
       "title": "Techlore",
       "altNames": [
         "Techlore Courses",
         "Techlore Forums"
-      ]
+      ],
+      "fill": true
+    },
+    {
+      "title": "Telegram",
+      "fill": true
     },
     {
       "title": "Teleport",
@@ -2709,8 +2956,16 @@
       ]
     },
     {
+      "title": "Telnyx",
+      "hex": "000000",
+      "altNames": [
+        "Telnyx Mission Control"
+      ]
+    },
+    {
       "title": "Temu",
-      "slug": "temu"
+      "slug": "temu",
+      "fill": true
     },
     {
       "title": "tencent cloud",
@@ -2768,7 +3023,8 @@
       "hex": "000000"
     },
     {
-      "title": "Titan"
+      "title": "Titan",
+      "fill": true
     },
     {
       "title": "Tokopedia",
@@ -2780,7 +3036,9 @@
       "title": "TorBox"
     },
     {
-      "title": "TorGuard"
+      "title": "TorGuard",
+      "hex": "1D1F3D",
+      "fill": true
     },
     {
       "title": "Toronto District School Board",
@@ -2795,7 +3053,8 @@
       "slug": "toshl_finance",
       "altNames": [
         "Toshl"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Toyhouse",
@@ -2877,7 +3136,8 @@
       ]
     },
     {
-      "title": "Tweakers"
+      "title": "Tweakers",
+      "fill": true
     },
     {
       "title": "Twingate",
@@ -2921,6 +3181,11 @@
       "title": "UltiMaker"
     },
     {
+      "title": "Union Ground",
+      "slug": "unionground",
+      "fill": true
+    },
+    {
       "title": "unitedhealthgroup",
       "altNames": [
         "Unitedhealth Group",
@@ -2947,7 +3212,8 @@
       ]
     },
     {
-      "title": "Uphold"
+      "title": "Uphold",
+      "hex": "6FE68A"
     },
     {
       "title": "UPS"
@@ -2965,7 +3231,8 @@
     },
     {
       "title": "US Mobile",
-      "slug": "us_mobile"
+      "slug": "us_mobile",
+      "fill": true
     },
     {
       "title": "uscis",
@@ -2981,7 +3248,8 @@
         "Utrecht University",
         "Universiteit Utrecht",
         "uu"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "UW Credit Union",
@@ -2989,7 +3257,8 @@
       "altNames": [
         "UWCU",
         "University of Wisconsin Credit Union"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "Venice AI",
@@ -2999,11 +3268,20 @@
       ]
     },
     {
+      "title": "Verifact",
+      "slug": "verifact",
+      "altNames": [
+        "verifact.com.br"
+      ],
+      "fill": true
+    },
+    {
       "title": "VGen",
       "slug": "vgen",
       "altNames": [
         "vgen.co"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "VGN",
@@ -3023,6 +3301,7 @@
     {
       "title": "Via Rail",
       "slug": "via_rail",
+      "hex": "FFCB05",
       "altNames": [
         "Via",
         "VIA Rail",
@@ -3030,7 +3309,8 @@
       ]
     },
     {
-      "title": "Vikunja"
+      "title": "Vikunja",
+      "fill": true
     },
     {
       "title": "volcengine",
@@ -3056,7 +3336,8 @@
     },
     {
       "title": "WARGAMING.NET",
-      "slug": "wargamingnet"
+      "slug": "wargamingnet",
+      "fill": true
     },
     {
       "title": "Warner Bros.",
@@ -3074,17 +3355,20 @@
       ]
     },
     {
-      "title": "Wealthfront"
+      "title": "Wealthfront",
+      "fill": true
     },
     {
       "title": "Wealthify"
     },
     {
-      "title": "Wealthsimple"
+      "title": "Wealthsimple",
+      "fill": true
     },
     {
       "title": "WEB.DE",
-      "slug": "web_de"
+      "slug": "web_de",
+      "fill": true
     },
     {
       "title": "WeMod",
@@ -3107,7 +3391,8 @@
       "title": "Windscribe"
     },
     {
-      "title": "Wise"
+      "title": "Wise",
+      "fill": true
     },
     {
       "title": "Withings",
@@ -3147,7 +3432,8 @@
       ]
     },
     {
-      "title": "WYZE"
+      "title": "WYZE",
+      "hex": "00D0B9"
     },
     {
       "title": "X Networks",
@@ -3174,7 +3460,9 @@
       "altNames": [
         "X Videos",
         "xvideos.com"
-      ]
+      ],
+      "hex": "000000",
+      "fill": true
     },
     {
       "title": "Yahoo",
@@ -3186,7 +3474,8 @@
       "altNames": [
         "Ya",
         "Яндекс"
-      ]
+      ],
+      "fill": true
     },
     {
       "title": "YNAB",
@@ -3216,11 +3505,13 @@
       "hex": "000000"
     },
     {
-      "title": "Zoom"
+      "title": "Zoom",
+      "fill": true
     },
     {
       "title": "ZOOM Platform",
-      "slug": "zoom_platform"
+      "slug": "zoom_platform",
+      "fill": true
     },
     {
       "title": "Zyxel Nebula",

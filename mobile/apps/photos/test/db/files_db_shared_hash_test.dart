@@ -6,6 +6,7 @@ import "package:photos/db/device_files_db.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/models/file/file_type.dart";
+import "package:photos/src/rust/frb_generated.dart";
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +15,7 @@ void main() {
   late PathProviderPlatform previousPathProvider;
 
   setUpAll(() async {
+    EntePhotosRust.initMock(api: _PhotosRustApi());
     directory = await Directory.systemTemp.createTemp("files_db_hash_");
     previousPathProvider = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _PathProvider(directory.path);
@@ -98,6 +100,20 @@ void main() {
     expect(await files.getUploadedFile(1, 20), isNull);
   });
 
+  test("matches sync rows only within the requested album and page", () async {
+    await files.clearTable();
+    await files.insertMultiple([
+      for (final id in [1, 2, 2500, 2501])
+        _storedFile(uploadedFileID: id, ownerID: 7, hash: ""),
+      for (final id in [1, 3])
+        _storedFile(uploadedFileID: id, ownerID: 7, hash: "")
+          ..collectionID = 20,
+    ]);
+    final ids = List.generate(2500, (i) => i + 1);
+    expect(await files.getExistingUploadIDs(10, ids), {1, 2, 2500});
+    expect(await files.getExistingUploadIDs(10, []), isEmpty);
+  });
+
   test("writes and removes device album mappings across chunks", () async {
     final db = await files.sqliteAsyncDB;
     await db.execute("DELETE FROM device_files");
@@ -142,6 +158,15 @@ EnteFile _storedFile({
 EnteFile _sharedFile(String hash) => EnteFile()
   ..ownerID = 9
   ..hash = hash;
+
+class _PhotosRustApi extends Fake implements EntePhotosRustApi {
+  @override
+  int crateApiMetadataApiPhotoLocalTime({
+    required int creationTime,
+    String? localDateTime,
+    required int utcOffsetSeconds,
+  }) => creationTime;
+}
 
 class _PathProvider extends PathProviderPlatform {
   _PathProvider(this.path);

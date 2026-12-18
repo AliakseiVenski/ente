@@ -3,9 +3,9 @@ import "dart:async";
 import "package:ente_components/ente_components.dart";
 import "package:ente_components/hugeicons.dart";
 import "package:ente_strings/ente_strings.dart";
-import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:logging/logging.dart";
+import "package:material_ui/material_ui.dart";
 import "package:photo_manager/photo_manager.dart";
 import "package:photos/core/constants.dart";
 import "package:photos/ente_theme_data.dart";
@@ -13,6 +13,7 @@ import "package:photos/models/selected_files.dart";
 import "package:photos/module/metadata/local_file.dart";
 import "package:photos/ui/components/bottom_action_bar/action_bar_widget.dart";
 import "package:photos/ui/components/collection_share_badge.dart";
+import "package:photos/ui/components/progress_button.dart";
 import "package:photos/ui/components/selection_preview_button.dart";
 import "package:photos/ui/components/thumbnail_list_item.dart";
 import "package:photos/ui/device_picker/device_media_library.dart";
@@ -593,12 +594,16 @@ class PickerAddButton extends StatelessWidget {
     required this.isDisabled,
     required this.onTap,
     this.label,
+    this.progressLabel,
+    this.progress,
     super.key,
   });
 
   final bool isDisabled;
   final Future<void> Function() onTap;
   final String? label;
+  final String? progressLabel;
+  final double? progress;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -612,11 +617,13 @@ class PickerAddButton extends StatelessWidget {
           Spacing.xl,
           Spacing.sm,
         ),
-        child: ButtonComponent(
+        child: ProgressButton(
           label: label ?? context.strings.addSelected,
           isDisabled: isDisabled,
           onTap: onTap,
           shouldShowSuccessState: false,
+          progressLabel: progressLabel,
+          progress: progress,
         ),
       ),
     ),

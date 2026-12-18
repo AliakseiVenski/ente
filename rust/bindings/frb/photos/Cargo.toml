@@ -9,7 +9,7 @@ crate-type = ["cdylib", "staticlib"]
 ente-assets.workspace = true
 ente-cast.workspace = true
 ente-core.workspace = true
-ente-frb-lib = { workspace = true, features = ["contacts", "legacy"] }
+ente-frb-lib = { workspace = true, features = ["collections", "contacts", "legacy", "ocr", "referrals"] }
 ente-frb-log.workspace = true
 ente-image.workspace = true
 ente-live-photo.workspace = true
@@ -19,6 +19,9 @@ ente-photos.workspace = true
 ente-vecdb.workspace = true
 flutter_rust_bridge.workspace = true
 log.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+ente-ml = { workspace = true, features = ["apple-decoder"] }
 
 [lints]
 workspace = true

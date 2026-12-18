@@ -233,12 +233,17 @@ func (repo *FileRepository) CreateMetaFile(
 	return &file, stacktrace.Propagate(err, "")
 }
 
+func (repo *FileRepository) wantScalewayReplication(objectType ente.ObjectType) bool {
+	return objectType == ente.FILE && repo.S3Config.IsColdScalewayActive()
+}
+
 func (repo *FileRepository) markObjectAsNeedingReplication(ctx context.Context, tx *sql.Tx, objectKey string, bucket string, objectType ente.ObjectType) error {
+	wantScaleway := repo.wantScalewayReplication(objectType)
 	switch bucket {
 	case repo.S3Config.GetHotBackblazeDC():
-		return repo.ObjectCopiesRepo.CreateNewB2Object(ctx, tx, objectKey, true, objectType == ente.FILE)
+		return repo.ObjectCopiesRepo.CreateNewB2Object(ctx, tx, objectKey, true, wantScaleway)
 	case repo.S3Config.GetHotWasabiDC():
-		return repo.ObjectCopiesRepo.CreateNewWasabiObject(ctx, tx, objectKey, true, objectType == ente.FILE)
+		return repo.ObjectCopiesRepo.CreateNewWasabiObject(ctx, tx, objectKey, true, wantScaleway)
 	default:
 		return stacktrace.NewError("unsupported upload bucket: %s", bucket)
 	}
@@ -254,7 +259,8 @@ func (repo *FileRepository) ResetObjectReplication(objectKey string, bucket stri
 	default:
 		return stacktrace.NewError("unsupported upload bucket: %s", bucket)
 	}
-	return repo.ObjectCopiesRepo.ResetReplication(objectKey, sourceIsB2, objectType == ente.FILE)
+	wantScaleway := repo.wantScalewayReplication(objectType)
+	return repo.ObjectCopiesRepo.ResetReplication(objectKey, sourceIsB2, wantScaleway)
 }
 
 func (repo *FileRepository) Update(file ente.File, fileSize int64, thumbnailSize int64, usageDiff int64, oldObjects []string, stagedObjects []string, app ente.App, buckets FileObjectBuckets) error {
@@ -525,9 +531,9 @@ func (repo *FileRepository) GetOwnerID(fileID int64) (int64, error) {
 
 func (repo *FileRepository) GetOwnerAndApp(fileID int64) (int64, ente.App, error) {
 	var ownerID int64
-	var app sql.NullString
-	err := repo.DB.QueryRow(`SELECT owner_id, app FROM files WHERE file_id = $1`, fileID).Scan(&ownerID, &app)
-	return ownerID, ente.App(app.String), stacktrace.Propagate(err, "failed to get file owner and app")
+	var app string
+	err := repo.DB.QueryRow(`SELECT owner_id, COALESCE(app, $2) FROM files WHERE file_id = $1`, fileID, ente.Photos).Scan(&ownerID, &app)
+	return ownerID, ente.App(app), stacktrace.Propagate(err, "failed to get file owner and app")
 }
 
 func (repo *FileRepository) GetOwnerToFileCountMap(ctx context.Context, fileIDs []int64) (map[int64]int64, error) {

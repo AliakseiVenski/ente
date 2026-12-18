@@ -1,6 +1,6 @@
 import "dart:async";
 
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:photos/ui/viewer/file/hero_image.dart";
 import "package:photos/ui/viewer/file/image_zoom/image_zoom_geometry.dart";
 import "package:photos/ui/viewer/file/image_zoom/image_zoom_stage_policy.dart";
@@ -101,7 +101,6 @@ class ImageZoomViewer extends StatefulWidget {
   final ImageProvider? imageProvider;
   final ImageZoomController? controller;
   final Size? imageSizeHint;
-  // Use the original dimensions for zoom stops across preview and detail frames.
   final Size? sourceImageSize;
   final Object? heroTag;
   final Decoration? backgroundDecoration;

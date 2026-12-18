@@ -74,7 +74,7 @@ See [Edit link settings](#edit-link-settings) for the full steps and [download-c
 
 Public links support powerful customization, security, and control features:
 
-![Allow downloads highlighted in Manage link on Ente Photos mobile and web](https://docs-assets.ente.com/screenshots/duo-album-manage-link-callout.png){width=900px}
+![Allow downloads highlighted in Link settings on Ente Photos mobile and in Manage link on web](https://docs-assets.ente.com/screenshots/duo-album-manage-link-callout.png){width=900px}
 
 ### Album layout
 
@@ -222,7 +222,9 @@ When this option is enabled, the link becomes a "collect link". All photos added
 
 Learn more in the [Collaboration guide](/photos/features/sharing-and-collaboration/collaboration).
 
-![Allow adding photos toggle row highlighted on Ente Photos mobile](https://docs-assets.ente.com/screenshots/phone-link-settings-allow-adding-callout.png){width=320px}
+**Require approval:** On mobile, turn on **Require approval** in `Link settings` to review photos added through the link before they appear in the album. The album owner and admins review these uploads. Learn how in [Reviewing guest uploads](/photos/features/sharing-and-collaboration/collaboration#reviewing-guest-uploads).
+
+![Allow adding photos and Require approval toggle rows each highlighted separately in Link settings on Ente Photos mobile](https://docs-assets.ente.com/screenshots/phone-link-settings-collect-approval-v1372-callout.png){width=320px}
 
 ### Custom domains
 
@@ -356,6 +358,7 @@ If you use a free account, visitors viewing your public albums do not keep your 
 
 ## Related topics
 
+- [Ente Photobook](/photobook/) - Make a printed photo book from an Ente album
 - [Collaboration](/photos/features/sharing-and-collaboration/collaboration) - Collaborate with Ente users or collect photos from anyone
 - [Custom domains](/photos/features/sharing-and-collaboration/custom-domains/) - Use your own domain for public links
 - [Sharing overview](/photos/features/sharing-and-collaboration/share) - All sharing methods explained

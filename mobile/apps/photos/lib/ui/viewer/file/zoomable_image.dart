@@ -7,9 +7,10 @@ import 'dart:ui' as ui;
 
 import 'package:ente_ui/components/loading_widget.dart';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import "package:flutter_image_compress/flutter_image_compress.dart";
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:photos/core/cache/thumbnail_in_memory_cache.dart';
 import 'package:photos/core/constants.dart';
 import 'package:photos/core/event_bus.dart';
@@ -46,7 +47,6 @@ class ZoomableImage extends StatefulWidget {
   final bool isGuestView;
   final bool isFromMemories;
   final bool enableVerticalSwipeActions;
-  // Null for views that don't use screen-sized JPEGs.
   final bool? isSelectedViewerPage;
   final double jpegPreviewScale;
   final Function({required int memoryDuration})? onFinalFileLoad;
@@ -233,9 +233,16 @@ class _ZoomableImageState extends State<ZoomableImage> {
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
     if (_ignoreDrag || _imageZoomController.isZoomed) return;
-    if (details.delta.dy > dragSensitivity) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    var dy = details.delta.dy;
+    if (widget.isFromMemories) {
+      final box = context.findRenderObject()! as RenderBox;
+      dy = (box.localToGlobal(details.delta) - box.localToGlobal(Offset.zero))
+          .dy;
+    }
+    if (dy > dragSensitivity) {
       unawaited(Navigator.maybePop(context));
-    } else if (details.delta.dy < -dragSensitivity) {
+    } else if (dy < -dragSensitivity) {
       if (_sheetOpen) return;
       _sheetOpen = true;
       showDetailsSheet(
@@ -437,16 +444,20 @@ class _ZoomableImageState extends State<ZoomableImage> {
         !_loadedLargeThumbnail &&
         !_loadedFinalImage) {
       _loadingLargeThumbnail = true;
-      getThumbnailFromLocal(
-        _photo,
-        size: thumbnailLargeSize,
-        quality: 100,
-      ).then((cachedThumbnail) {
-        if (cachedThumbnail != null) {
-          if (!context.mounted) return;
-          _onLargeThumbnailLoaded(Image.memory(cachedThumbnail).image, context);
-        }
-      });
+      getThumbnailFromLocal(_photo, size: thumbnailLargeSize, quality: 100)
+          .onError<PlatformException>((error, _) {
+            _logger.warning(
+              "Could not load local thumbnail: ${error.code}, ${error.message}",
+            );
+            return null;
+          })
+          .then((cachedThumbnail) {
+            if (cachedThumbnail == null || !context.mounted) return;
+            _onLargeThumbnailLoaded(
+              Image.memory(cachedThumbnail).image,
+              context,
+            );
+          });
     }
 
     if (!_loadingFinalImage && !_loadedFinalImage && !_photo.isDeviceTrash) {
@@ -535,17 +546,23 @@ class _ZoomableImageState extends State<ZoomableImage> {
       return;
     }
     final fit = _jpegFit;
+    final maxSide = widget.isFromMemories && widget.jpegPreviewScale > 1
+        ? _rustDecodeMaxSide
+        : null;
     if (fit == null ||
+        fit.maxSide != maxSide ||
         fit.width != viewport.width.ceil() ||
         fit.height != viewport.height.ceil()) {
-      _jpegFit = ViewerJpegImage.fit(file, viewport);
+      _jpegFit = ViewerJpegImage.fit(file, viewport, maxSide: maxSide);
     }
     final source = _jpegSourceSize;
     final canUseDetail =
         widget.isSelectedViewerPage == true &&
         _imageZoomController.transform.scale > 1.001 &&
         source != null &&
-        (source.width > _jpegFit!.width || source.height > _jpegFit!.height);
+        (source.width > _jpegFit!.width ||
+            source.height > _jpegFit!.height ||
+            (maxSide != null && source.longestSide > maxSide));
     final detailRequested = _requestedJpegImage == _jpegDetail;
     final pinchSteady = _isPinchSteady(
       needsDetail: canUseDetail && !detailRequested,

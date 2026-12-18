@@ -10,10 +10,12 @@ import 'package:ente_auth/ente_theme_data.dart';
 import 'package:ente_auth/locale.dart';
 import 'package:ente_auth/services/auth_theme_preferences.dart';
 import 'package:ente_auth/services/authenticator_service.dart';
+import 'package:ente_auth/services/autofill_service.dart';
 import 'package:ente_auth/services/billing_service.dart';
 import 'package:ente_auth/services/local_backup_service.dart';
 import 'package:ente_auth/services/notification_service.dart';
 import 'package:ente_auth/services/preference_service.dart';
+import 'package:ente_auth/services/remote_icon_service.dart';
 import 'package:ente_auth/services/update_service.dart';
 import 'package:ente_auth/services/watch/service.dart';
 import 'package:ente_auth/services/window_listener_service.dart';
@@ -24,6 +26,7 @@ import 'package:ente_auth/store/authenticator_db.dart';
 import 'package:ente_auth/store/code_display_store.dart';
 import 'package:ente_auth/store/code_store.dart';
 import 'package:ente_auth/ui/home_page.dart';
+import 'package:ente_auth/ui/settings/app_icon_selection_screen.dart';
 import 'package:ente_auth/ui/utils/icon_utils.dart';
 import 'package:ente_auth/utils/debug_build_flags.dart';
 import 'package:ente_auth/utils/directory_utils.dart' as auth_dir_utils;
@@ -41,8 +44,8 @@ import 'package:ente_pure_utils/ente_pure_utils.dart';
 import 'package:ente_strings/ente_strings.dart';
 import 'package:ente_ui/theme/theme_config.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
@@ -159,18 +162,17 @@ Future<void> _runInForeground() async {
         builder: (args) => App(locale: locale, savedThemeMode: savedThemeMode),
         debugShowCheckedModeBanner: false,
         lockScreen: LockScreen(configuration),
-        onLockStateChanged: WatchService.appLockChanged,
-        enabled: await LockScreenSettings.instance.shouldShowLockScreen(),
+        onLockStateChanged: (locked) {
+          WatchService.appLockChanged(locked);
+          AutoFillService.appLockChanged(locked);
+        },
         locale: locale,
         lightTheme: lightThemeData,
         darkTheme: darkThemeData,
         savedThemeMode: savedThemeMode,
         localeListResolutionCallback: localResolutionCallBack,
-        localizationsDelegates: const [
-          ...StringsLocalizations.localizationsDelegates,
-        ],
+        localizationsDelegates: StringsLocalizations.localizationsDelegates,
         supportedLocales: appSupportedLocales,
-        backgroundLockLatency: const Duration(seconds: 0),
       ),
     );
   });
@@ -220,19 +222,28 @@ Future<void> _init() async {
     const HomePage(),
     createAccountsClient: accounts.createAccountsClient,
   );
+  final groups = await AutoFillService.lockKeychainGroups();
+  await LockScreenSettings.instance.init(
+    Configuration.instance,
+    hideAppContentDefault: true,
+    keychainStorage: groups == null
+        ? null
+        : (
+            shared: LockScreenSettings.lockStorage(groupId: groups.shared),
+            unshared: LockScreenSettings.lockStorage(groupId: groups.unshared),
+          ),
+  );
+  if (shouldAllowAuthScreenCapture) {
+    await LockScreenSettings.instance.setHideAppContent(false, persist: false);
+  }
+  AutoFillService.initialize();
   await AuthenticatorService.instance.init();
   await BillingService.instance.init();
   await NotificationService.instance.init();
   await UpdateService.instance.init();
   await IconUtils.instance.init();
-  await LockScreenSettings.instance.init(
-    Configuration.instance,
-    hasOptedForOfflineMode: Configuration.instance.hasOptedForOfflineMode(),
-    hideAppContentDefault: true,
-  );
-  if (shouldAllowAuthScreenCapture) {
-    await LockScreenSettings.instance.setHideAppContent(false, persist: false);
-  }
+  await AppIconSupport.init();
+  await RemoteIconService.instance.init();
   AccountSettings.instance.init(host: Configuration.instance);
   await LocalBackupService.instance.init(
     hasOptedForOfflineMode: Configuration.instance.hasOptedForOfflineMode(),

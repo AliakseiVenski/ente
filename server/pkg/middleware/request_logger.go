@@ -56,6 +56,7 @@ func shouldSkipBodyLog(method string, path string) bool {
 		switch path {
 		case "/users/attributes",
 			"/users/change-email",
+			"/users/pq-key",
 			"/users/source",
 			"/users/srp/setup",
 			"/users/srp/update",
@@ -75,6 +76,7 @@ func shouldSkipBodyLog(method string, path string) bool {
 			"/legacy-kits/recovery/info",
 			"/legacy-kits/recovery/init-change-password",
 			"/legacy-kits/recovery/change-password",
+			"/photobook/import", "/photobook/redeem",
 			"/public-collection/verify-password", "/file-link/verify-password",
 			"/collections/share-url", "/files/share-url":
 			return true

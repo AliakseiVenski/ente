@@ -6,15 +6,16 @@ import "package:ente_components/ente_components.dart";
 import "package:ente_components/hugeicons.dart";
 import 'package:ente_pure_utils/ente_pure_utils.dart';
 import "package:ente_strings/ente_strings.dart";
-import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import "package:logging/logging.dart";
+import 'package:material_ui/material_ui.dart';
 import 'package:photo_manager/photo_manager.dart';
 import "package:photos/app_mode.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/events/app_mode_changed_event.dart";
 import "package:photos/events/permission_granted_event.dart";
 import "package:photos/service_locator.dart";
+import "package:photos/services/account/user_service.dart";
 import "package:photos/services/machine_learning/ml_service.dart";
 import "package:photos/services/machine_learning/semantic_search/semantic_search_service.dart";
 import 'package:photos/services/sync/sync_service.dart';
@@ -252,9 +253,10 @@ class _GrantPermissionsWidgetState extends State<GrantPermissionsWidget>
       _logger.info("Permission state: $state");
       if (state == PermissionState.authorized ||
           state == PermissionState.limited) {
+        final asksReferralSource = UserService.instance.shouldAskReferralSource;
         await backupPreferenceService.setOnlyNewSinceSevenDaysAgo();
         await onPermissionGranted(state, shouldMarkLimitedFolders: false);
-        if (mounted) {
+        if (mounted && !asksReferralSource) {
           showToast(context, context.strings.backingUpLastSevenDaysPhotos);
         }
       } else {

@@ -5,7 +5,7 @@ use std::ops::RangeInclusive;
 use super::helpers::{MAX_SQL_BIND_PARAMS_PER_QUERY, bind_placeholders, pair};
 use crate::db::{self, Row, params_from_iter};
 use crate::ml_db::schema;
-use crate::ml_db::vector_encoding::{decode_f32, encode_f32};
+use crate::ml_db::vector_encoding::{VectorPrecision, decode_clip_vector, encode_clip_vector};
 use crate::ml_db::{MlDb, Result};
 
 pub const CLIP_ML_VERSION: i64 = 1;
@@ -35,10 +35,27 @@ impl MlDb {
         file_ids: &[i64],
         ml_version: i64,
     ) -> Result<Vec<ClipEmbedding>> {
+        self.clip_embeddings_for_file_ids(file_ids, "=", ml_version)
+    }
+
+    pub fn get_clip_embeddings_for_file_ids_from_version(
+        &self,
+        file_ids: &[i64],
+        minimum_ml_version: i64,
+    ) -> Result<Vec<ClipEmbedding>> {
+        self.clip_embeddings_for_file_ids(file_ids, ">=", minimum_ml_version)
+    }
+
+    fn clip_embeddings_for_file_ids(
+        &self,
+        file_ids: &[i64],
+        version_comparison: &str,
+        ml_version: i64,
+    ) -> Result<Vec<ClipEmbedding>> {
         let mut embeddings = Vec::new();
         for chunk in file_ids.chunks(MAX_SQL_BIND_PARAMS_PER_QUERY - 1) {
             let sql = format!(
-                "SELECT file_id, embedding, ml_version FROM clip WHERE file_id IN ({}) AND ml_version = ?",
+                "SELECT file_id, embedding, ml_version FROM clip WHERE file_id IN ({}) AND ml_version {version_comparison} ?",
                 bind_placeholders(chunk.len())
             );
             let rows: Vec<ClipEmbedding> = self.read_all(
@@ -62,13 +79,15 @@ impl MlDb {
         if let [embedding] = embeddings {
             self.execute(
                 "INSERT OR REPLACE INTO clip (file_id, embedding, ml_version) VALUES (?, ?, ?)",
-                clip_row(embedding),
+                clip_row(embedding, self.precision),
             )?;
             return Ok(());
         }
         self.write_batch_atomic(
             "INSERT OR REPLACE INTO clip (file_id, embedding, ml_version) values(?, ?, ?)",
-            embeddings.iter().map(clip_row),
+            embeddings
+                .iter()
+                .map(|embedding| clip_row(embedding, self.precision)),
         )
     }
 
@@ -141,7 +160,11 @@ fn read_clip_embedding(row: &Row<'_>) -> db::Result<ClipEmbedding> {
     let embedding: Vec<u8> = row.get(1)?;
     Ok(ClipEmbedding {
         file_id: row.get(0)?,
-        embedding: decode_f32(&embedding).into_iter().map(f64::from).collect(),
+        embedding: decode_clip_vector(&embedding)
+            .unwrap_or_default()
+            .into_iter()
+            .map(f64::from)
+            .collect(),
         version: row.get(2)?,
     })
 }
@@ -153,10 +176,15 @@ fn read_clip_row(row: &Row<'_>) -> db::Result<ClipRow> {
     })
 }
 
-fn clip_row(embedding: &ClipEmbedding) -> (i64, Vec<u8>, i64) {
+fn clip_row(embedding: &ClipEmbedding, precision: VectorPrecision) -> (i64, Vec<u8>, i64) {
+    let values: Vec<f32> = embedding
+        .embedding
+        .iter()
+        .map(|value| *value as f32)
+        .collect();
     (
         embedding.file_id,
-        encode_f32(embedding.embedding.iter().map(|value| *value as f32)),
+        encode_clip_vector(&values, precision),
         embedding.version,
     )
 }
@@ -266,6 +294,28 @@ pub(in crate::ml_db) mod tests {
             db.get_clip_embeddings_for_file_ids(&[], 1)
                 .unwrap()
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn clip_embeddings_for_file_ids_from_a_minimum_version() {
+        let (_directory, db) = seeded();
+        let mut embeddings = db
+            .get_clip_embeddings_for_file_ids_from_version(&[1, 2, 3, 99], 1)
+            .unwrap();
+        embeddings.sort_by_key(|embedding| embedding.file_id);
+        let version_two = ClipEmbedding {
+            version: 2,
+            ..full_clip(2)
+        };
+        assert_eq!(
+            embeddings,
+            vec![full_clip(1), version_two.clone(), clip(3, vec![1.0, 2.0])]
+        );
+        assert_eq!(
+            db.get_clip_embeddings_for_file_ids_from_version(&[1, 2], 2)
+                .unwrap(),
+            vec![version_two]
         );
     }
 

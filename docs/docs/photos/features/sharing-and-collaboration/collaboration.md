@@ -26,7 +26,7 @@ Collaborative albums allow multiple Ente users to contribute photos to the same 
 4. Choose permissions (Viewer, Collaborator, or Admin)
 5. Send the invitation
 
-![Add people email field with jane@ente.com highlighted on Ente Photos mobile](https://docs-assets.ente.com/screenshots/add-person-email-v2.png){width=560px}
+![Add people email field with jane@ente.com highlighted on Ente Photos mobile](https://docs-assets.ente.com/screenshots/phone-add-person-email-v1371.png){width=320px}
 
 On web and desktop, the share panel has **Add viewers**, **Add collaborators**, and **Add admins**. Choose one, enter the email address, and click the add button.
 
@@ -176,7 +176,7 @@ Collect links are public links with the "Allow adding photos" option enabled. An
 
 Anyone with the link can view existing photos and add their own through their web browser. They can also download photos if you haven't disabled downloads.
 
-If a public link has been enabled for the album previously, it can be turned into a collect link via "Manage link" > Enable "Allow adding photos".
+If a public link has been enabled for the album previously, it can be turned into a collect link via **Manage link** (on mobile, **Link settings**) > Enable **Allow adding photos**.
 
 ### Storage for collected photos
 
@@ -210,6 +210,20 @@ When someone adds a photo via a collect link:
 ![Manage link panel on Ente Photos web with link options such as Allow adding photos, Link expiry, and Device limit](https://docs-assets.ente.com/screenshots/web-album-manage-link.png){width=720px}
 
 ![Mobile: Share icon, then Create collaborative link, then Link settings with Allow adding photos highlighted on Ente Photos mobile](https://docs-assets.ente.com/screenshots/phone-collect-link-settings-steps-nc.png){width=560px}
+
+### Reviewing guest uploads
+
+If **Require approval** is on for a collect link, photos added through the link wait for review before they appear in the album.
+
+**On mobile:**
+
+1. Open the album
+2. Tap the **Review uploads** (shield) icon at the top
+3. Select the pending photos to approve or reject them
+
+![Review uploads screen with two pending guest uploads on Ente Photos mobile](https://docs-assets.ente.com/screenshots/phone-review-uploads-v1372.png){width=320px}
+
+If you turn approval off, new uploads appear right away. Uploads still waiting for review stay hidden until you turn approval on again.
 
 ## Comparison
 

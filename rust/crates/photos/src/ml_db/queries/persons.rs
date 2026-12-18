@@ -1,11 +1,12 @@
 use std::collections::{HashMap, HashSet};
 
 use super::helpers::pair;
+use crate::db;
 
-use super::clusters::file_id_to_cluster_ids;
+use super::clusters::{UPSERT_FACE_CLUSTER, file_id_to_cluster_ids};
 use crate::ml_db::schema::{
     CREATE_CLUSTER_PERSON_TABLE, CREATE_NOT_PERSON_FEEDBACK_TABLE, DELETE_CLUSTER_PERSON,
-    DELETE_NOT_PERSON_FEEDBACK,
+    DELETE_FACE_CLUSTERS, DELETE_NOT_PERSON_FEEDBACK,
 };
 use crate::ml_db::{MlDb, Result};
 
@@ -15,6 +16,11 @@ const INSERT_CLUSTER_PERSON: &str = r#"
     INSERT INTO cluster_person (person_id, cluster_id)
     VALUES (?, ?)
     ON CONFLICT (person_id, cluster_id) DO NOTHING
+"#;
+const ONLY_PERSON_CLUSTERS: &str = r#"
+    SELECT cluster_id FROM cluster_person WHERE person_id = ?1
+    EXCEPT
+    SELECT cluster_id FROM cluster_person WHERE person_id != ?1
 "#;
 const INSERT_NOT_PERSON_FEEDBACK: &str = r#"
     INSERT INTO not_person_feedback (person_id, cluster_id)
@@ -168,6 +174,38 @@ impl MlDb {
             .map_err(Into::into)
     }
 
+    pub(crate) fn ungroup_person(&self, person_id: &str) -> Result<Vec<String>> {
+        self.write_transaction(|transaction| {
+            let cluster_ids = transaction
+                .prepare_cached(ONLY_PERSON_CLUSTERS)?
+                .query_map([person_id], |row| Ok(row.get(0)?))?
+                .collect::<db::Result<Vec<String>>>()?;
+            for table in [
+                "face_clusters WHERE cluster_id",
+                "cluster_summary WHERE cluster_id",
+                "face_cache WHERE person_or_cluster_id",
+            ] {
+                transaction.execute(
+                    &format!("DELETE FROM {table} IN ({ONLY_PERSON_CLUSTERS})"),
+                    [person_id],
+                )?;
+            }
+            transaction.execute(
+                "DELETE FROM face_cache WHERE person_or_cluster_id = ?",
+                [person_id],
+            )?;
+            transaction.execute(
+                "DELETE FROM cluster_person WHERE person_id = ?",
+                [person_id],
+            )?;
+            transaction.execute(
+                "DELETE FROM not_person_feedback WHERE person_id = ?",
+                [person_id],
+            )?;
+            Ok(cluster_ids)
+        })
+    }
+
     pub fn assign_cluster_to_person(&self, person_id: &str, cluster_id: &str) -> Result<()> {
         self.execute(INSERT_CLUSTER_PERSON, [person_id, cluster_id])?;
         Ok(())
@@ -236,6 +274,26 @@ impl MlDb {
         .and_then(file_id_to_cluster_ids)
     }
 
+    pub fn replace_person_links(
+        &self,
+        face_clusters: &HashMap<String, String>,
+        cluster_people: &HashMap<String, String>,
+    ) -> Result<()> {
+        self.write_transaction(|transaction| {
+            transaction.execute(DELETE_FACE_CLUSTERS, ())?;
+            transaction.execute(DELETE_CLUSTER_PERSON, ())?;
+            let mut assign = transaction.prepare_cached(UPSERT_FACE_CLUSTER)?;
+            for assignment in face_clusters {
+                assign.execute(assignment)?;
+            }
+            let mut link = transaction.prepare_cached(INSERT_CLUSTER_PERSON)?;
+            for (cluster_id, person_id) in cluster_people {
+                link.execute((person_id, cluster_id))?;
+            }
+            Ok(())
+        })
+    }
+
     pub fn get_cluster_id_to_person_id(&self) -> Result<HashMap<String, String>> {
         self.read_all(
             "SELECT person_id, cluster_id FROM cluster_person",
@@ -298,6 +356,31 @@ pub(in crate::ml_db) mod tests {
         clusters::tests::seed(&db);
         seed(&db);
         (directory, db)
+    }
+
+    #[test]
+    fn replacing_person_links_keeps_only_the_given_links() {
+        let (_directory, db) = seeded();
+        db.replace_person_links(&map([("9_0", "c9"), ("8_0", "c9")]), &map([("c9", "p9")]))
+            .unwrap();
+
+        assert_eq!(
+            db.get_cluster_id_to_person_id().unwrap(),
+            map([("c9", "p9")])
+        );
+        let mut faces = Vec::new();
+        db.for_each_cluster_face_id(|cluster_id, face_id| faces.push((cluster_id, face_id)))
+            .unwrap();
+        faces.sort();
+        assert_eq!(
+            faces,
+            [("c9", "8_0"), ("c9", "9_0")]
+                .map(|(cluster_id, face_id)| (cluster_id.to_owned(), face_id.to_owned()))
+        );
+        assert_eq!(
+            db.get_person_ignored_clusters("p1").unwrap(),
+            set(["c3", "c9"])
+        );
     }
 
     #[test]

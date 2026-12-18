@@ -5,7 +5,7 @@ use chrono::{DateTime, SecondsFormat};
 use dialoguer::console::{Alignment, measure_text_width, pad_str};
 use ente_accounts::{
     admin::{Subscription, User, UserDetails},
-    details::AccountDetails,
+    details::{AccountDetails, LockerUsage},
     family::{Family, Member, MemberStatus},
     sessions::ActiveSession,
 };
@@ -13,7 +13,9 @@ use ente_location::{CityMatch, CountryGroup};
 use ente_photos::{
     collections::{Collection, Visibility},
     files::File,
+    metadata::megapixels,
     people::Person,
+    similar_images::Group,
 };
 use serde::Serialize;
 use serde_json::json as json_value;
@@ -141,10 +143,7 @@ impl FileView {
             owner_id: file.owner_id.to_string(),
             album_ids: album_ids.iter().map(i64::to_string).collect(),
             created_at: timestamp(file.created_at_micros)?,
-            photo_time: DateTime::from_timestamp_micros(photo_time)
-                .context("timestamp is outside the supported range")?
-                .format("%Y-%m-%dT%H:%M:%S")
-                .to_string(),
+            photo_time: photo_date(photo_time)?,
             modified_at: file.modified_at_micros.map(timestamp).transpose()?,
             updated_at: timestamp(file.updated_at_micros)?,
             location: file.location.as_ref().map(|location| LocationView {
@@ -160,6 +159,23 @@ impl FileView {
             height: file.height,
             size_bytes: file.size,
             visibility: file.visibility.map(Visibility::name),
+        })
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingView {
+    #[serde(flatten)]
+    file: FileView,
+    uploaded_at: Option<String>,
+}
+
+impl PendingView {
+    pub fn new(file: FileView, uploaded_at_micros: Option<i64>) -> Result<Self> {
+        Ok(Self {
+            file,
+            uploaded_at: uploaded_at_micros.map(timestamp).transpose()?,
         })
     }
 }
@@ -194,6 +210,90 @@ pub struct CategoryView {
 impl CategoryView {
     pub fn new(name: &'static str, file_count: usize) -> Self {
         Self { name, file_count }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarGroupView {
+    tier: &'static str,
+    distance: f64,
+    pub size_bytes: u64,
+    pub files: Vec<SimilarFileView>,
+}
+
+impl SimilarGroupView {
+    pub fn new(group: &Group, files: Vec<SimilarFileView>) -> Self {
+        Self {
+            tier: group.tier().name(),
+            distance: group.furthest_distance,
+            size_bytes: files.iter().filter_map(|file| file.size_bytes).sum(),
+            files,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarFileView {
+    id: String,
+    name: String,
+    created_at: String,
+    date_time: Option<String>,
+    #[serde(skip)]
+    photo_time: String,
+    size_bytes: Option<u64>,
+    favorite: bool,
+}
+
+impl SimilarFileView {
+    pub fn new(file: &File, photo_time: i64, favorite: bool) -> Result<Self> {
+        Ok(Self {
+            id: file.id.to_string(),
+            name: file.name.clone(),
+            created_at: timestamp(file.created_at_micros)?,
+            date_time: file.date_time.clone(),
+            photo_time: photo_date(photo_time)?,
+            size_bytes: file.size,
+            favorite,
+        })
+    }
+}
+
+#[derive(Serialize)]
+pub struct MemoryView {
+    title: String,
+    #[serde(rename = "type")]
+    kind: &'static str,
+    files: Vec<MemoryFileView>,
+}
+
+impl MemoryView {
+    pub fn new(title: String, kind: &'static str, files: Vec<MemoryFileView>) -> Self {
+        Self { title, kind, files }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryFileView {
+    id: String,
+    name: String,
+    created_at: String,
+    date_time: Option<String>,
+    #[serde(skip)]
+    photo_time: String,
+}
+
+impl MemoryFileView {
+    pub fn new(file: &File, photo_time: i64) -> Result<Self> {
+        Ok(Self {
+            id: file.id.to_string(),
+            name: file.name.clone(),
+            created_at: timestamp(file.created_at_micros)?,
+            date_time: file.date_time.clone(),
+            photo_time: photo_date(photo_time)?,
+        })
     }
 }
 
@@ -446,6 +546,35 @@ pub fn files(
     )
 }
 
+pub fn pending(
+    uploads: impl Iterator<Item = Result<PendingView>>,
+    album: &str,
+    args: &ListArgs,
+    as_json: bool,
+) -> Result<()> {
+    list(
+        uploads,
+        args,
+        as_json,
+        ["ID", "NAME", "TYPE", "UPLOADED", "SIZE", "ALBUMS"],
+        &format!("No uploads waiting for approval in {album:?}."),
+        |upload| {
+            [
+                upload.file.id,
+                escape_controls(&upload.file.name),
+                type_label(upload.file.kind).to_owned(),
+                upload.uploaded_at.unwrap_or_default(),
+                upload
+                    .file
+                    .size_bytes
+                    .map(|bytes| bytes.to_string())
+                    .unwrap_or_default(),
+                upload.file.album_ids.join(","),
+            ]
+        },
+    )
+}
+
 pub fn duplicates(groups: &[&DuplicateGroupView], args: &ListArgs, as_json: bool) -> Result<()> {
     let limit = args.limit().map_or(usize::MAX, |n| n as usize);
     let shown = &groups[..groups.len().min(limit)];
@@ -518,6 +647,100 @@ pub fn duplicate_groups(out: &mut impl Write, groups: &[&DuplicateGroupView]) ->
             })
             .collect::<Vec<_>>();
         write_table(out, ["ACTION", "ID", "NAME", "ALBUMS"], &rows)?;
+    }
+    Ok(())
+}
+
+pub fn similar(groups: &[SimilarGroupView], args: &ListArgs, as_json: bool) -> Result<()> {
+    let limit = args.limit().map_or(usize::MAX, |n| n as usize);
+    let shown = &groups[..groups.len().min(limit)];
+    if as_json {
+        json(&shown)?;
+    } else {
+        let mut stdout = std::io::stdout().lock();
+        if shown.is_empty() {
+            writeln!(stdout, "No similar photos found.")?;
+        }
+        for (index, group) in shown.iter().enumerate() {
+            if index > 0 {
+                writeln!(stdout)?;
+            }
+            writeln!(
+                stdout,
+                "Group {}: {} photos, {} (distance {:.4}), {} bytes",
+                index + 1,
+                group.files.len(),
+                group.tier,
+                group.distance,
+                group.size_bytes
+            )?;
+            let rows = group
+                .files
+                .iter()
+                .map(|file| {
+                    [
+                        file.id.clone(),
+                        escape_controls(&file.name),
+                        file.photo_time.clone(),
+                        file.size_bytes
+                            .map(|bytes| bytes.to_string())
+                            .unwrap_or_default(),
+                        if file.favorite { "yes" } else { "no" }.to_owned(),
+                    ]
+                })
+                .collect::<Vec<_>>();
+            write_table(
+                &mut stdout,
+                ["ID", "NAME", "DATE", "SIZE", "FAVORITE"],
+                &rows,
+            )?;
+        }
+        stdout.flush()?;
+    }
+    if groups.len() > limit {
+        eprintln!("Showing first {limit} results; use --limit N or --all to see more.");
+    }
+    Ok(())
+}
+
+pub fn memories(memories: &[MemoryView], args: &ListArgs, as_json: bool) -> Result<()> {
+    let limit = args.limit().map_or(usize::MAX, |n| n as usize);
+    let shown = &memories[..memories.len().min(limit)];
+    if as_json {
+        json(&shown)?;
+    } else {
+        let mut stdout = std::io::stdout().lock();
+        if shown.is_empty() {
+            writeln!(stdout, "No memories to show today.")?;
+        }
+        for (index, memory) in shown.iter().enumerate() {
+            if index > 0 {
+                writeln!(stdout)?;
+            }
+            let count = memory.files.len();
+            writeln!(
+                stdout,
+                "{} ({count} {})",
+                escape_controls(&memory.title),
+                if count == 1 { "file" } else { "files" }
+            )?;
+            let rows = memory
+                .files
+                .iter()
+                .map(|file| {
+                    [
+                        file.id.clone(),
+                        escape_controls(&file.name),
+                        file.photo_time.clone(),
+                    ]
+                })
+                .collect::<Vec<_>>();
+            write_table(&mut stdout, ["ID", "NAME", "DATE"], &rows)?;
+        }
+        stdout.flush()?;
+    }
+    if memories.len() > limit {
+        eprintln!("Showing first {limit} results; use --limit N or --all to see more.");
     }
     Ok(())
 }
@@ -631,8 +854,16 @@ pub fn file(file: &FileView) -> Result<()> {
                 .map(|l| format!("{}, {}", l.latitude, l.longitude)),
         ),
         ("Duration", file.duration_seconds.map(|s| format!("{s} s"))),
-        ("Width", file.width.map(|w| w.to_string())),
-        ("Height", file.height.map(|h| h.to_string())),
+        match (file.width.unwrap_or(0), file.height.unwrap_or(0)) {
+            (0, 0) => ("Dimensions", None),
+            (w, 0) => ("Width", Some(w.to_string())),
+            (0, h) => ("Height", Some(h.to_string())),
+            (w, h) => (
+                "Dimensions",
+                megapixels(Some(i64::from(w)), Some(i64::from(h)))
+                    .map(|mp| format!("{w} x {h} ({mp:.1} MP)")),
+            ),
+        },
         (
             "Size",
             file.size_bytes
@@ -685,6 +916,28 @@ pub fn admin_user(details: &UserDetails, as_json: bool) -> Result<()> {
         fields.push(("Subscription", "unavailable".into()));
     }
     write_fields(&fields)
+}
+
+pub fn locker_usage(usage: &LockerUsage, as_json: bool) -> Result<()> {
+    if as_json {
+        return json(usage);
+    }
+    let files = format!("{} / {}", usage.used_file_count, usage.file_limit);
+    let storage = format!(
+        "{} / {}",
+        size(usage.used_storage),
+        size(usage.storage_limit)
+    );
+    if usage.is_family {
+        write_fields(&[
+            ("Your files", usage.user_file_count.to_string()),
+            ("Your storage", size(usage.user_storage)),
+            ("Family files", files),
+            ("Family storage", storage),
+        ])
+    } else {
+        write_fields(&[("Files", files), ("Storage", storage)])
+    }
 }
 
 pub fn usage(details: &AccountDetails, as_json: bool) -> Result<()> {
@@ -881,6 +1134,13 @@ fn type_label(kind: &str) -> &str {
     }
 }
 
+fn photo_date(micros: i64) -> Result<String> {
+    Ok(DateTime::from_timestamp_micros(micros)
+        .context("timestamp is outside the supported range")?
+        .format("%Y-%m-%dT%H:%M:%S")
+        .to_string())
+}
+
 fn timestamp(micros: i64) -> Result<String> {
     Ok(DateTime::from_timestamp_micros(micros)
         .context("timestamp is outside the supported range")?
@@ -901,7 +1161,7 @@ fn apps(account: &AccountView<'_>) -> String {
     }
 }
 
-fn write_fields(fields: &[(&str, String)]) -> Result<()> {
+pub fn write_fields(fields: &[(&str, String)]) -> Result<()> {
     let width = fields
         .iter()
         .map(|(name, _)| measure_text_width(name))
@@ -1048,7 +1308,24 @@ pub(crate) fn escape_controls(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{escape_controls, write_table};
+    use ente_photos::similar_images::{CLOSE_DISTANCE, Group};
+
+    use super::{SimilarGroupView, escape_controls, write_table};
+
+    #[test]
+    fn similar_json_distance_agrees_with_its_tier() {
+        let group = Group {
+            file_ids: vec![1, 2],
+            furthest_distance: f64::from(0.001f32),
+        };
+        let text = serde_json::to_string(&SimilarGroupView::new(&group, Vec::new())).unwrap();
+        let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(json["tier"], "similar");
+        assert!(
+            json["distance"].as_f64().unwrap() > CLOSE_DISTANCE,
+            "{text}"
+        );
+    }
 
     #[test]
     fn human_output_preserves_printable_names() {

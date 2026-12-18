@@ -11,7 +11,7 @@ import (
 func TestOutdatedObjectQueueUsesNoDelayAndBatchLimit(t *testing.T) {
 	repository, db := setupQueueRepositoryTest(t)
 
-	for i := 0; i < 205; i++ {
+	for i := range 205 {
 		if _, err := db.Exec(`INSERT INTO queue(queue_name, item) VALUES($1, $2)`, OutdatedObjectsQueue, fmt.Sprintf("object-%03d", i)); err != nil {
 			t.Fatalf("failed to insert queue item: %v", err)
 		}
@@ -180,11 +180,9 @@ func TestDeleteItemIgnoresStaleQueueIDAfterReinsert(t *testing.T) {
 	}
 	secondID := items[0].Id
 
-	// Repeating the stale worker acknowledgement for row 1 must not delete row 2.
 	if err := repository.DeleteItem(TrashEmptyQueue, firstID); err != nil {
 		t.Fatalf("stale DeleteItem(firstID) error = %v", err)
 	}
-	// Mismatched queue_name must also leave the replacement row untouched.
 	if err := repository.DeleteItem(TrashEmptyLockerQueue, secondID); err != nil {
 		t.Fatalf("mismatched queue DeleteItem(secondID) error = %v", err)
 	}

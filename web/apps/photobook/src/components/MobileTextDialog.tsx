@@ -22,19 +22,31 @@ import { CloseIcon, TitleIcon } from "./icons";
 export default function MobileTextDialog({
     title,
     description,
+    placeholder,
     value,
+    maxLength,
     multiline = false,
+    actionLabel = "Save",
+    getError,
     onSave,
     onClose,
 }: {
     title: string;
     description?: string;
+    placeholder?: string;
     value: string;
+    maxLength?: number;
     multiline?: boolean;
+    actionLabel?: string;
+    getError?: (value: string) => string | undefined;
     onSave: (value: string) => void;
     onClose: () => void;
 }) {
     const [draft, setDraft] = useState(value);
+    const characterCount = Array.from(draft).length;
+    const tooLong = maxLength !== undefined && characterCount > maxLength;
+    const error = getError?.(draft);
+    const canSave = !tooLong && !error;
     const [viewport, setViewport] = useState<{ height: number; top: number }>();
     useEffect(() => {
         const visualViewport = window.visualViewport;
@@ -53,6 +65,7 @@ export default function MobileTextDialog({
         };
     }, []);
     const save = () => {
+        if (!canSave) return;
         onSave(draft);
         onClose();
     };
@@ -131,13 +144,24 @@ export default function MobileTextDialog({
                     <TextField
                         autoFocus
                         fullWidth
+                        placeholder={placeholder}
                         multiline={multiline}
                         minRows={multiline ? 3 : undefined}
                         maxRows={6}
                         variant="standard"
                         slotProps={{ htmlInput: { "aria-label": title } }}
                         value={draft}
-                        onChange={(event) => setDraft(event.target.value)}
+                        error={!canSave}
+                        helperText={error}
+                        onChange={(event) =>
+                            setDraft(
+                                maxLength === undefined
+                                    ? event.target.value
+                                    : Array.from(event.target.value)
+                                          .slice(0, maxLength)
+                                          .join(""),
+                            )
+                        }
                         onKeyDown={(event) => {
                             if (
                                 event.key === "Enter" &&
@@ -149,6 +173,15 @@ export default function MobileTextDialog({
                             }
                         }}
                         sx={{
+                            "& .MuiFormHelperText-root.Mui-error": {
+                                alignSelf: "flex-start",
+                                bgcolor: "#B71C1C",
+                                color: "#FFFFFF",
+                                borderRadius: "8px",
+                                mt: 1,
+                                px: "10px",
+                                py: "4px",
+                            },
                             "& .MuiInput-root": {
                                 minHeight: 54,
                                 bgcolor: "rgba(255,255,255,0.08)",
@@ -180,10 +213,11 @@ export default function MobileTextDialog({
                         variant="contained"
                         fullWidth
                         onClick={save}
+                        disabled={!canSave}
                         onMouseDown={(event) => event.preventDefault()}
                         sx={dialogActionSx}
                     >
-                        Save
+                        {actionLabel}
                     </Button>
                 </Box>
             </Box>

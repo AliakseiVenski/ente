@@ -1,7 +1,7 @@
 import "dart:async";
 
-import 'package:flutter/material.dart';
 import "package:logging/logging.dart";
+import 'package:material_ui/material_ui.dart';
 import 'package:photos/core/configuration.dart';
 import 'package:photos/core/event_bus.dart';
 import 'package:photos/db/files_db.dart';
@@ -87,7 +87,20 @@ class _CollectionPageState extends State<CollectionPage> {
     _collectionUpdatedSubscription = Bus.instance
         .on<CollectionUpdatedEvent>()
         .where((event) => event.collectionID == collection.id)
-        .listen((_) => _loadCover());
+        .listen((event) {
+          if (event.source == "updateApproval") {
+            final latest = CollectionsService.instance.getCollectionByID(
+              collection.id,
+            );
+            if (latest != null &&
+                !identical(latest.publicURLs, collection.publicURLs)) {
+              collection.publicURLs
+                ..clear()
+                ..addAll(latest.publicURLs);
+            }
+          }
+          unawaited(_loadCover());
+        });
   }
 
   @override

@@ -2,10 +2,10 @@ import "dart:async";
 import "dart:io";
 
 import "package:ente_strings/ente_strings.dart";
-import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:flutter_secure_storage/flutter_secure_storage.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
 import "package:photos/core/configuration.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/db/ignored_files_db.dart";
@@ -16,6 +16,7 @@ import "package:photos/models/file/file.dart";
 import "package:photos/models/file/file_type.dart";
 import "package:photos/models/metadata/collection_magic.dart";
 import "package:photos/models/selected_albums.dart";
+import "package:photos/src/rust/frb_generated.dart";
 import "package:photos/ui/collections/collection_list_page.dart";
 import "package:photos/ui/viewer/actions/album_selection_action_widget.dart";
 import "package:photos/ui/viewer/album_slideshow/album_slideshow_page.dart";
@@ -29,6 +30,7 @@ void main() {
   const paths = MethodChannel("plugins.flutter.io/path_provider");
 
   setUpAll(() async {
+    EntePhotosRust.initMock(api: _PhotosRustApi());
     directory = await Directory.systemTemp.createTemp("album_slideshow_sort_");
     messenger.setMockMethodCallHandler(paths, (_) async => directory.path);
     FlutterSecureStorage.setMockInitialValues({});
@@ -135,6 +137,15 @@ Collection _album(int id, {bool? asc, String? sortBy}) => Collection(
   [],
   0,
 )..pubMagicMetadata = CollectionPubMagicMetadata(asc: asc, sortBy: sortBy);
+
+class _PhotosRustApi extends Fake implements EntePhotosRustApi {
+  @override
+  int crateApiMetadataApiPhotoLocalTime({
+    required int creationTime,
+    String? localDateTime,
+    required int utcOffsetSeconds,
+  }) => creationTime;
+}
 
 class _SlideshowObserver extends NavigatorObserver {
   AlbumSlideshowPage? page;
